@@ -57,14 +57,24 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
     }
     .hud-brand-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand-group {
+      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px;
     }
     .brand-pill {
       display: inline-flex; align-items: center; gap: 6px;
       font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-      color: #ffffff; background: #1d2228; padding: 3px 9px; border-radius: 7px;
+      color: #ffffff; background: #1d2228; padding: 4px 10px; border-radius: 7px;
     }
     .brand-dot { width: 6px; height: 6px; border-radius: 50%; background: #c59b6d; }
+    .phone-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11.5px; font-weight: 600; color: var(--text); text-decoration: none;
+      background: #f2efe9; border: 1px solid rgba(139, 109, 75, 0.30);
+      padding: 3.5px 9px; border-radius: 7px; transition: background 0.15s ease;
+    }
+    .phone-pill:hover { background: #e8e2d6; }
     .info-toggle {
       display: none; border: 1px solid var(--border); background: #ffffff; color: var(--text);
       font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 8px; cursor: pointer;
@@ -208,7 +218,10 @@
 <body>
   <div class="hud-header" id="hud-header">
     <div class="hud-brand-row">
-      <span class="brand-pill"><span class="brand-dot"></span>Shift Creativ3</span>
+      <div class="brand-group">
+        <span class="brand-pill"><span class="brand-dot"></span>Shift Creativ3</span>
+        <a class="phone-pill" href="tel:+351929071925" title="Ligar para Shift Creativ3">☎ 929 071 925</a>
+      </div>
       <button id="btn-info" class="info-toggle" type="button">Descrição ▾</button>
     </div>
     <h1 id="floor-title">Maqueta 3D — Piso 0 (Principal)</h1>
