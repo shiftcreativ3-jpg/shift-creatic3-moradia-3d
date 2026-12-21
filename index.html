@@ -60,21 +60,35 @@
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
     }
     .brand-group {
-      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px;
+      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px;
     }
     .brand-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-      color: #ffffff; background: #1d2228; padding: 4px 10px; border-radius: 7px;
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+      color: #ffffff; background: #181c22; padding: 6px 12px; border-radius: 9px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
     }
-    .brand-dot { width: 6px; height: 6px; border-radius: 50%; background: #c59b6d; }
+    .brand-dot { width: 7px; height: 7px; border-radius: 50%; background: #d4a672; }
     .phone-pill {
-      display: inline-flex; align-items: center; gap: 5px;
-      font-size: 11.5px; font-weight: 600; color: var(--text); text-decoration: none;
-      background: #f2efe9; border: 1px solid rgba(139, 109, 75, 0.30);
-      padding: 3.5px 9px; border-radius: 7px; transition: background 0.15s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 700; color: #181c22; text-decoration: none;
+      background: #efe7da; border: 1.5px solid #b58d5e;
+      padding: 5px 11px; border-radius: 9px; transition: background 0.15s ease, transform 0.12s ease;
     }
-    .phone-pill:hover { background: #e8e2d6; }
+    .phone-pill:hover { background: #e5d8c3; transform: translateY(-1px); }
+
+    /* Always-visible discreet brand & contact watermark at bottom-left on desktop */
+    .brand-watermark {
+      position: fixed; bottom: 22px; left: 18px; z-index: 20;
+      display: inline-flex; align-items: center; gap: 9px;
+      background: rgba(24, 28, 34, 0.92); color: #ffffff;
+      padding: 8px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18); text-decoration: none;
+      border: 1px solid rgba(212, 166, 114, 0.45);
+    }
+    .brand-watermark .bw-name { letter-spacing: 0.07em; text-transform: uppercase; color: #f0c996; font-weight: 800; }
+    .brand-watermark .bw-sep { opacity: 0.45; }
+    .brand-watermark:hover { background: #262c36; }
     .info-toggle {
       display: none; border: 1px solid var(--border); background: #ffffff; color: var(--text);
       font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 8px; cursor: pointer;
@@ -203,6 +217,7 @@
         margin: 0 auto 12px auto;
       }
       .hint { display: none; }
+      .brand-watermark { display: none; }
     }
   </style>
 
@@ -242,6 +257,12 @@
   </div>
 
   <div class="hint">Clique numa divisão para ver o nome e área • Arrastar: orbitar • Scroll: zoom</div>
+
+  <a class="brand-watermark" href="tel:+351929071925" title="Contactar Shift Creativ3">
+    <span class="bw-name">Shift Creativ3</span>
+    <span class="bw-sep">|</span>
+    <span>☎ 929 071 925</span>
+  </a>
 
   <div class="toolbar">
     <button id="btn-piso0" class="btn active">Piso 0</button>
@@ -846,6 +867,29 @@
     siteGroup.add(makeSlopedCurvedStrip(southCurveRaw, 1.45, 1.56, -0.34, 0.04, MAT.concreteSmooth));
     siteGroup.add(makeSlopedCurvedStrip(southCurveRaw, 1.54, 3.85, -0.40, -0.07, MAT.asphalt));
     siteGroup.add(makeSlopedCurvedStrip(southCurveRaw, 0.0, 3.85, -0.35, -0.34, MAT.soil, -3.55));
+
+    // Architectural 3D brand & contact plaque integrated directly onto the front street of the 3D model!
+    {
+      const plaqueTex = makeTex(1024, 192, (ctx, w, h) => {
+        ctx.fillStyle = '#1b1f25';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#d4a672';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(10, 10, w - 20, h - 20);
+        ctx.fillStyle = '#f0c996';
+        ctx.font = 'bold 58px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('SHIFT CREATIV3   •   ☎ 929 071 925', w / 2, h / 2 + 2);
+      }, 1, 1);
+      const plaqueMat = new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.42, metalness: 0.15 });
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.08, 1.35), plaqueMat);
+      const pxL = 16.6, pxR = 23.8, pxC = (pxL + pxR) / 2;
+      plaque.position.set(px(pxC), (streetY(pxL) + streetY(pxR)) / 2 + 0.02, pz(26.52));
+      plaque.rotation.z = Math.atan2(streetY(pxR) - streetY(pxL), pxR - pxL);
+      plaque.receiveShadow = true;
+      siteGroup.add(plaque);
+    }
 
     // Piso 0 lawn & soil surround WITH interior stairwell shaft hole so all 16 oak stairs descending to Piso -1 are 100% visible!
     const p0LawnPts = [
