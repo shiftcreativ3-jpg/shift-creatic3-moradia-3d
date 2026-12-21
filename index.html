@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shift Creatic3 — Maqueta 3D Arquitetónica</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --panel: rgba(255, 255, 255, 0.90);
+      --border: rgba(25, 28, 32, 0.11);
+      --text: #1a1d22;
+      --muted: #5d646e;
+      --accent: #1d2228;
+      --accent-hover: #303742;
+      --active: #8b6d4b;
+      --danger: #b83b3b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: var(--text);
+      user-select: none;
+    }
+
+    #viewport-wrap {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1efe9 100%);
+    }
+
+    #viewport-wrap.recording-mode { background: #141619; }
+    canvas { display: block; outline: none; }
+
+    #viewport-wrap.recording-mode canvas {
+      height: 92vh !important;
+      width: calc(92vh * 9 / 16) !important;
+      max-width: 94vw !important;
+      max-height: calc(94vw * 16 / 9) !important;
+      border-radius: 14px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-header {
+      position: fixed; top: 18px; left: 18px; z-index: 20; max-width: 470px;
+      background: var(--panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+    }
+    .hud-brand-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      color: #ffffff; background: #1d2228; padding: 3px 9px; border-radius: 7px;
+    }
+    .brand-dot { width: 6px; height: 6px; border-radius: 50%; background: #c59b6d; }
+    .info-toggle {
+      display: none; border: 1px solid var(--border); background: #ffffff; color: var(--text);
+      font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 8px; cursor: pointer;
+    }
+    .hud-header h1 { margin-top: 7px; font-size: 14.5px; font-weight: 650; letter-spacing: 0.01em; }
+    .hud-header p { margin-top: 4px; font-size: 11.8px; line-height: 1.48; color: var(--muted); }
+
+    .toolbar {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 20;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+      background: var(--panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 16px; padding: 8px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.09);
+    }
+
+    .btn {
+      appearance: none; border: 1px solid var(--border); background: #ffffff; color: var(--text);
+      font-size: 13px; font-weight: 500; padding: 9px 15px; border-radius: 11px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px; transition: all 0.16s ease; white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: #f2f1ed; transform: translateY(-1px); }
+    .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn.active { background: var(--active); color: #fff; border-color: var(--active); }
+    .btn.active:hover:not(:disabled) { background: #775c3e; color: #fff; }
+    .btn.record { background: #232830; color: #fff; border-color: #232830; }
+    .btn.recording { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+    .btn.recording .dot { background: #fff; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    #rec-status {
+      position: fixed; top: 18px; right: 18px; z-index: 25; display: none; align-items: center; gap: 10px;
+      background: rgba(20, 22, 26, 0.92); color: #fff; padding: 10px 15px; border-radius: 12px;
+      font-size: 12.5px; font-weight: 500;
+    }
+    #rec-status.visible { display: inline-flex; }
+    .rec-bar-wrap { width: 92px; height: 5px; background: rgba(255,255,255,0.22); border-radius: 99px; overflow: hidden; }
+    #rec-bar { width: 0%; height: 100%; background: #ef5350; transition: width 0.1s linear; }
+
+    .hint {
+      position: fixed; bottom: 84px; right: 18px; z-index: 15; font-size: 11px; color: var(--muted);
+      background: var(--panel); border: 1px solid var(--border); padding: 6px 11px; border-radius: 9px;
+    }
+
+    /* Interactive clicked room info card */
+    #room-card {
+      position: fixed; top: 18px; right: 18px; z-index: 22; max-width: 300px;
+      display: none; background: var(--panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 14px; padding: 13px 15px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.09);
+    }
+    #room-card.visible { display: block; }
+    .rc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .rc-name { font-size: 14px; font-weight: 650; color: var(--text); }
+    .rc-area {
+      font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 99px;
+      background: #8b6d4b; color: #ffffff; white-space: nowrap;
+    }
+    .rc-desc { margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--muted); }
+    .rc-close {
+      margin-top: 8px; border: none; background: transparent; color: var(--muted);
+      font-size: 11px; cursor: pointer; text-decoration: underline; padding: 0;
+    }
+
+    /* Floating 3D-tracked pin label over clicked room */
+    #room-pin {
+      position: fixed; z-index: 18; pointer-events: none; display: none;
+      transform: translate(-50%, -120%);
+      background: rgba(24, 27, 32, 0.90); color: #ffffff;
+      padding: 6px 11px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    #room-pin.visible { display: flex; align-items: center; gap: 7px; }
+    #room-pin .pin-area {
+      background: #b08d63; color: #fff; font-size: 11px; padding: 1.5px 6px; border-radius: 6px;
+    }
+    #room-pin::after {
+      content: ""; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
+      border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 6px solid rgba(24, 27, 32, 0.90);
+    }
+    /* Mobile / Telemóvel: compact framed layout — visible and clean, never covering the whole screen! */
+    @media (max-width: 720px) {
+      html, body { overflow-y: auto; background: #f2f1ed; }
+      #viewport-wrap {
+        position: relative;
+        inset: auto;
+        width: calc(100% - 20px);
+        height: 50vh;
+        min-height: 320px;
+        max-height: 420px;
+        margin: 10px auto 12px auto;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+      }
+      .hud-header {
+        position: relative;
+        top: auto; left: auto;
+        max-width: none;
+        width: calc(100% - 20px);
+        margin: 10px auto 0 auto;
+        padding: 10px 13px;
+      }
+      .info-toggle { display: inline-flex; align-items: center; }
+      .hud-header h1 { font-size: 13.5px; margin-top: 6px; }
+      .hud-header p { display: none; font-size: 11.5px; }
+      .hud-header.expanded p { display: block; }
+      .toolbar {
+        position: relative;
+        bottom: auto; left: auto; transform: none;
+        width: calc(100% - 20px);
+        margin: 0 auto 14px auto;
+        padding: 6px; gap: 6px;
+      }
+      .btn { font-size: 12px; padding: 8px 11px; flex: 1 1 auto; justify-content: center; }
+      #room-card {
+        position: relative;
+        top: auto; right: auto;
+        max-width: none;
+        width: calc(100% - 20px);
+        margin: 0 auto 12px auto;
+      }
+      .hint { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="hud-header" id="hud-header">
+    <div class="hud-brand-row">
+      <span class="brand-pill"><span class="brand-dot"></span>Shift Creatic3</span>
+      <button id="btn-info" class="info-toggle" type="button">Descrição ▾</button>
+    </div>
+    <h1 id="floor-title">Maqueta 3D — Piso 0 (Principal)</h1>
+    <p id="floor-label">Moradia contemporânea em L com ala diagonal nordeste • Master suite (36,05 m²), sala/jantar/cozinha com porta para o corredor (51,00 m²), suíte noroeste (15,05 m² + I.S. 6,10 m²), quarto nordeste (14,85 m²), I.S. geral curva (8,40 m²), hall (9,35 m²), circulação (14,20 m²), alpendre (28,00 m²), muro circular de 2,5 m e jacuzzi.</p>
+  </div>
+
+  <div id="viewport-wrap"></div>
+
+  <div id="room-pin"><span id="pin-name"></span><span id="pin-area" class="pin-area"></span></div>
+
+  <div id="room-card">
+    <div class="rc-top">
+      <span id="rc-name" class="rc-name"></span>
+      <span id="rc-area" class="rc-area"></span>
+    </div>
+    <p id="rc-desc" class="rc-desc"></p>
+    <button id="rc-close" class="rc-close">Fechar etiqueta</button>
+  </div>
+
+  <div class="hint">Clique numa divisão para ver o nome e área • Arrastar: orbitar • Scroll: zoom</div>
+
+  <div class="toolbar">
+    <button id="btn-piso0" class="btn active">Piso 0</button>
+    <button id="btn-piso1" class="btn">Piso -1</button>
+    <button id="btn-rotate" class="btn primary">Rodar 360°</button>
+    <button id="btn-stop" class="btn">Parar</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // =========================================================================
+    // 1. STUDIO SCENE, ENVIRONMENT IBL, RENDERER & LIGHTING
+    // =========================================================================
+    const container = document.getElementById('viewport-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf5f4f0);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    });
+    function getViewportSize() {
+      const r = container.getBoundingClientRect();
+      return { w: Math.max(1, Math.floor(r.width || window.innerWidth)), h: Math.max(1, Math.floor(r.height || window.innerHeight)) };
+    }
+    const initSz = getViewportSize();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(initSz.w, initSz.h);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.42;
+
+    // Adaptive vertical FOV so the ENTIRE villa width fits comfortably on both desktop AND narrow mobile screens!
+    function computeResponsiveFov(aspect) {
+      const refAspect = 1.45;
+      if (aspect >= refAspect) return 34;
+      const baseTan = Math.tan(THREE.MathUtils.degToRad(34 / 2));
+      const scaledTan = baseTan * (refAspect / Math.max(0.55, aspect));
+      return Math.min(62, THREE.MathUtils.radToDeg(2 * Math.atan(scaledTan)));
+    }
+
+    const camera = new THREE.PerspectiveCamera(computeResponsiveFov(initSz.w / initSz.h), initSz.w / initSz.h, 0.2, 280);
+    const orbitTarget = new THREE.Vector3(0, 0.35, 0.8);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.minDistance = 8;
+    controls.maxDistance = 95;
+    controls.target.copy(orbitTarget);
+
+    const ELEV_RAD = THREE.MathUtils.degToRad(32);
+    const DEFAULT_RADIUS = 41;
+    function setOrbitCamera(az, radius = DEFAULT_RADIUS, elev = ELEV_RAD) {
+      const h = radius * Math.cos(elev);
+      camera.position.set(
+        orbitTarget.x + h * Math.sin(az),
+        orbitTarget.y + radius * Math.sin(elev),
+        orbitTarget.z + h * Math.cos(az)
+      );
+      camera.lookAt(orbitTarget);
+    }
+    setOrbitCamera(THREE.MathUtils.degToRad(-20), DEFAULT_RADIUS, ELEV_RAD);
+    controls.update();
+
+    const hemiLight = new THREE.HemisphereLight(0xfffdf8, 0xd8d2c6, 1.05);
+    hemiLight.position.set(0, 40, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff7e8, 2.05);
+    sunLight.position.set(-20, 36, 24);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 6;
+    sunLight.shadow.camera.far = 115;
+    const sc = 25;
+    sunLight.shadow.camera.left = -sc;
+    sunLight.shadow.camera.right = sc;
+    sunLight.shadow.camera.top = sc;
+    sunLight.shadow.camera.bottom = -sc;
+    sunLight.shadow.bias = -0.00035;
+    sunLight.shadow.normalBias = 0.022;
+    scene.add(sunLight);
+
+    const studioGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(260, 260),
+      new THREE.MeshStandardMaterial({ color: 0xf5f4f0, roughness: 1.0, metalness: 0.0 })
+    );
+    studioGround.rotation.x = -Math.PI / 2;
+    studioGround.position.y = -3.58;
+    studioGround.receiveShadow = true;
+    scene.add(studioGround);
+
+    // =========================================================================
+    // 2. HIGH-RESOLUTION PROCEDURAL TEXTURES & PBR MATERIALS
+    // =========================================================================
+    function makeTex(w, h, fn, rx = 1, ry = 1, isSRGB = true) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      fn(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      if (isSRGB) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      return t;
+    }
+
+    const concreteDiff = makeTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#c9c7c1'; ctx.fillRect(0, 0, w, h);
+      const n = 14, ph = h / n;
+      for (let i = 0; i < n; i++) {
+        const v = 196 + ((i * 29 + 11) % 16) - 8;
+        ctx.fillStyle = `rgb(${v},${v-1},${v-4})`;
+        ctx.fillRect(0, i * ph, w, ph - 1.5);
+        for (let g = 0; g < 9; g++) {
+          ctx.fillStyle = `rgba(98,96,92,${0.025 + (g % 4) * 0.014})`;
+          ctx.fillRect(0, i * ph + (g / 9) * ph, w, 1.1);
+        }
+        ctx.fillStyle = 'rgba(78,76,72,0.32)';
+        ctx.fillRect(0, (i + 1) * ph - 1.5, w, 1.5);
+        if (i % 3 === 1) {
+          ctx.fillStyle = 'rgba(72,70,66,0.34)';
+          for (let x = 70; x < w; x += 140) {
+            ctx.beginPath(); ctx.arc(x, i * ph + ph * 0.5, 3, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+      for (let k = 0; k < 2800; k++) {
+        const x = (k * 97) % w, y = (k * 163) % h;
+        ctx.fillStyle = k % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(60,58,54,0.06)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }, 1.4, 1);
+
+    const concreteBump = makeTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h);
+      const n = 14, ph = h / n;
+      for (let i = 0; i < n; i++) {
+        ctx.fillStyle = '#404040'; ctx.fillRect(0, (i + 1) * ph - 2, w, 2);
+      }
+    }, 1.4, 1, false);
+
+    const oakDiff = makeTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#d8be98'; ctx.fillRect(0, 0, w, h);
+      const cols = 10, bw = w / cols;
+      for (let i = 0; i < cols; i++) {
+        const d = ((i * 37 + 5) % 18) - 9;
+        ctx.fillStyle = `rgb(${216+d},${191+d},${154+d})`;
+        ctx.fillRect(i * bw, 0, bw - 1.2, h);
+        for (let g = 0; g < 14; g++) {
+          ctx.fillStyle = `rgba(142,108,68,${0.03 + (g % 3) * 0.018})`;
+          ctx.fillRect(i * bw + (g / 14) * bw, 0, 1.4, h);
+        }
+        const jy = (i * 197 + 45) % h;
+        ctx.fillStyle = 'rgba(110,84,52,0.28)';
+        ctx.fillRect(i * bw, jy, bw, 1.4);
+        ctx.fillRect((i + 1) * bw - 1.2, 0, 1.2, h);
+      }
+    }, 2.6, 2.6);
+
+    const marbleDiff = makeTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#eee8de'; ctx.fillRect(0, 0, w, h);
+      for (let v = 0; v < 18; v++) {
+        ctx.strokeStyle = v % 3 === 0 ? 'rgba(165,150,130,0.26)' : 'rgba(195,183,168,0.22)';
+        ctx.lineWidth = 0.7 + (v % 3) * 0.9;
+        ctx.beginPath();
+        let x = (v * 53) % w, y = 0;
+        ctx.moveTo(x, y);
+        for (let s = 1; s <= 14; s++) {
+          x += Math.sin(v * 1.3 + s * 0.85) * 26 + 10;
+          y = (s / 14) * h;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(155,145,132,0.18)'; ctx.lineWidth = 1;
+      for (let p = 0; p < w; p += 128) {
+        ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.stroke();
+      }
+    }, 2.2, 2.2);
+
+    const walnutDiff = makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#684730'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 48; i++) {
+        const d = ((i * 19) % 16) - 8;
+        ctx.fillStyle = `rgba(${88+d},${58+d},${38+d},0.42)`;
+        ctx.fillRect(i * (w / 48), 0, (w / 48) * 0.8, h);
+      }
+    }, 1.5, 1.5);
+
+    const lawnDiff = makeTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#6f8b52'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9500; i++) {
+        const x = (i * 79 + (i >> 6) * 23) % w, y = (i * 149 + (i >> 7) * 31) % h, m = i % 4;
+        ctx.fillStyle = m === 0 ? 'rgba(84,112,60,0.42)' : m === 1 ? 'rgba(132,158,96,0.34)' : m === 2 ? 'rgba(98,122,72,0.38)' : 'rgba(154,174,114,0.22)';
+        ctx.fillRect(x, y, 2.2, 3.2);
+      }
+    }, 5.5, 5.5);
+
+    const cobbleDiff = makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#9c9a94'; ctx.fillRect(0, 0, w, h);
+      const rows = 14, cols = 14, rw = w / cols, rh = h / rows;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const ox = (r % 2) * (rw * 0.5), v = 194 + ((r * 37 + c * 19) % 28) - 14;
+        ctx.fillStyle = `rgb(${v},${v-2},${v-5})`;
+        ctx.fillRect((c * rw + ox) % w + 1.4, r * rh + 1.4, rw - 2.6, rh - 2.6);
+      }
+    }, 11, 2.2);
+
+    const soilSideDiff = makeTex(256, 256, (ctx, w, h) => {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0.0, '#6e5741'); grad.addColorStop(0.28, '#856b52');
+      grad.addColorStop(0.60, '#725943'); grad.addColorStop(1.0, '#5a4533');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 1800; i++) {
+        ctx.fillStyle = i % 2 ? 'rgba(255,245,230,0.07)' : 'rgba(35,24,15,0.12)';
+        ctx.fillRect((i * 73) % w, (i * 131) % h, 4, 2);
+      }
+    }, 4, 1);
+
+    const rugDiff = makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#dcd4c6'; ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 4) {
+        ctx.fillStyle = y % 8 === 0 ? 'rgba(160,148,130,0.16)' : 'rgba(255,252,245,0.18)';
+        ctx.fillRect(0, y, w, 2);
+      }
+      ctx.strokeStyle = 'rgba(130,118,100,0.28)'; ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, w - 16, h - 16);
+    }, 1, 1);
+
+    const terraceTileDiff = makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#dad8d2'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(130,128,122,0.32)'; ctx.lineWidth = 2;
+      for (let x = 0; x <= w; x += 64) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+      for (let y = 0; y <= h; y += 64) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+    }, 3.5, 1.5);
+
+    const gravelDiff = makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#c7bfb0'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2400; i++) {
+        const v = 175 + (i * 29) % 52;
+        ctx.fillStyle = `rgb(${v},${v-5},${v-12})`;
+        ctx.fillRect((i * 83) % w, (i * 151) % h, 2.5, 2.5);
+      }
+    }, 4, 2);
+
+    // Black Nero Marquina marble texture (for iconic monolithic vanity in Guest Bath 8.40 m²!)
+    const blackMarbleDiff = makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#1b1d20'; ctx.fillRect(0, 0, w, h);
+      for (let v = 0; v < 12; v++) {
+        ctx.strokeStyle = v % 2 === 0 ? 'rgba(235,230,222,0.26)' : 'rgba(180,174,165,0.16)';
+        ctx.lineWidth = 0.6 + (v % 3) * 0.6;
+        ctx.beginPath();
+        let x = (v * 41) % w, y = 0;
+        ctx.moveTo(x, y);
+        for (let s = 1; s <= 10; s++) {
+          x += Math.sin(v * 1.4 + s) * 18 + 12;
+          y = (s / 10) * h;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }, 1, 1);
+
+    // White Calacatta veined marble (for bathroom walls & shower floors matching renders!)
+    const calacattaDiff = makeTex(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#f5f3ef'; ctx.fillRect(0, 0, w, h);
+      for (let v = 0; v < 22; v++) {
+        ctx.strokeStyle = v % 3 === 0 ? 'rgba(115,112,108,0.32)' : 'rgba(155,150,144,0.22)';
+        ctx.lineWidth = 0.7 + (v % 3) * 0.9;
+        ctx.beginPath();
+        let x = (v * 49) % w, y = 0;
+        ctx.moveTo(x, y);
+        for (let s = 1; s <= 14; s++) {
+          x += Math.sin(v * 1.1 + s * 0.9) * 32 + 12;
+          y = (s / 14) * h;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(165,160,154,0.22)'; ctx.lineWidth = 1;
+      for (let p = 0; p < w; p += 170) {
+        ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.stroke();
+      }
+    }, 1.6, 1.6);
+
+    // Fluted dark walnut texture (for master vanity & arched niche!)
+    const flutedWalnutDiff = makeTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#5c3d28'; ctx.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 8) {
+        ctx.fillStyle = '#6f4c34'; ctx.fillRect(x, 0, 5, h);
+        ctx.fillStyle = '#382214'; ctx.fillRect(x + 5, 0, 3, h);
+      }
+    }, 3, 1);
+
+    const MAT = {
+      concreteExt: new THREE.MeshStandardMaterial({ map: concreteDiff, bumpMap: concreteBump, bumpScale: 0.015, roughness: 0.84, metalness: 0.02 }),
+      concreteSmooth: new THREE.MeshStandardMaterial({ color: 0xd9d7d1, roughness: 0.72, metalness: 0.03 }),
+      terraceTile: new THREE.MeshStandardMaterial({ map: terraceTileDiff, roughness: 0.78, metalness: 0.02 }),
+      concreteCutCap: new THREE.MeshStandardMaterial({ color: 0x3f4348, roughness: 0.82, metalness: 0.05 }),
+      interiorWall: new THREE.MeshStandardMaterial({ color: 0xf0eae0, roughness: 0.88 }),
+      taupeWall: new THREE.MeshStandardMaterial({ color: 0x9b9082, roughness: 0.90 }),
+      whiteWall: new THREE.MeshStandardMaterial({ color: 0xf6f5f1, roughness: 0.80 }),
+      anthracite: new THREE.MeshStandardMaterial({ color: 0x22252a, roughness: 0.38, metalness: 0.65 }),
+      bronze: new THREE.MeshStandardMaterial({ color: 0x9e7b52, roughness: 0.26, metalness: 0.84 }),
+      chrome: new THREE.MeshStandardMaterial({ color: 0xdadce0, roughness: 0.18, metalness: 0.90 }),
+      mirror: new THREE.MeshStandardMaterial({ color: 0xe4edf2, roughness: 0.05, metalness: 0.94 }),
+      glass: new THREE.MeshPhysicalMaterial({
+        color: 0xd9edf3, transparent: true, opacity: 0.30, roughness: 0.06,
+        metalness: 0.05, transmission: 0.58, ior: 1.5, depthWrite: false
+      }),
+      smokedGlass: new THREE.MeshPhysicalMaterial({
+        color: 0x6b6052, transparent: true, opacity: 0.44, roughness: 0.08,
+        metalness: 0.08, transmission: 0.42, ior: 1.5, depthWrite: false
+      }),
+      frostedGlass: new THREE.MeshPhysicalMaterial({
+        color: 0xe9f0f2, transparent: true, opacity: 0.68, roughness: 0.42, metalness: 0.02
+      }),
+      oakFloor: new THREE.MeshStandardMaterial({ map: oakDiff, roughness: 0.56, metalness: 0.02 }),
+      marble: new THREE.MeshStandardMaterial({ map: marbleDiff, roughness: 0.28, metalness: 0.04 }),
+      calacatta: new THREE.MeshStandardMaterial({ map: calacattaDiff, roughness: 0.24, metalness: 0.05 }),
+      blackMarble: new THREE.MeshStandardMaterial({ map: blackMarbleDiff, roughness: 0.22, metalness: 0.08 }),
+      walnut: new THREE.MeshStandardMaterial({ map: walnutDiff, roughness: 0.52, metalness: 0.04 }),
+      flutedWalnut: new THREE.MeshStandardMaterial({ map: flutedWalnutDiff, roughness: 0.54, metalness: 0.04 }),
+      walnutDark: new THREE.MeshStandardMaterial({ color: 0x4b3120, roughness: 0.56, metalness: 0.04 }),
+      artCanvas: new THREE.MeshStandardMaterial({ color: 0xcab9a4, roughness: 0.82 }),
+      doorLeaf: new THREE.MeshStandardMaterial({ map: walnutDiff, color: 0xd9c6b4, roughness: 0.48, metalness: 0.04 }),
+      beigeFabric: new THREE.MeshStandardMaterial({ color: 0xe7e0d4, roughness: 0.92 }),
+      creamFabric: new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: 0.90 }),
+      taupeThrow: new THREE.MeshStandardMaterial({ color: 0xb9a892, roughness: 0.90 }),
+      rug: new THREE.MeshStandardMaterial({ map: rugDiff, roughness: 0.95 }),
+      porcelain: new THREE.MeshStandardMaterial({ color: 0xfcfcfb, roughness: 0.18, metalness: 0.06 }),
+      tvScreen: new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.12, metalness: 0.25 }),
+      warmGlow: new THREE.MeshStandardMaterial({ color: 0xfff0d4, emissive: 0xffd599, emissiveIntensity: 1.35, roughness: 0.4 }),
+      water: new THREE.MeshPhysicalMaterial({
+        color: 0x6cd0e6, roughness: 0.08, metalness: 0.02, transparent: true, opacity: 0.84,
+        emissive: 0x1a687c, emissiveIntensity: 0.18
+      }),
+      lawn: new THREE.MeshStandardMaterial({ map: lawnDiff, roughness: 0.95 }),
+      soil: new THREE.MeshStandardMaterial({ map: soilSideDiff, roughness: 0.96 }),
+      soilTop: new THREE.MeshStandardMaterial({ color: 0x624e3c, roughness: 0.98 }),
+      gravel: new THREE.MeshStandardMaterial({ map: gravelDiff, roughness: 0.95 }),
+      cobble: new THREE.MeshStandardMaterial({ map: cobbleDiff, roughness: 0.88 }),
+      asphalt: new THREE.MeshStandardMaterial({ color: 0x65686d, roughness: 0.90 }),
+      basementFloor: new THREE.MeshStandardMaterial({ color: 0xd0d2d4, roughness: 0.52, metalness: 0.06 }),
+      foliageOlive: new THREE.MeshStandardMaterial({ color: 0x768967, roughness: 0.88 }),
+      foliageBirch: new THREE.MeshStandardMaterial({ color: 0x709056, roughness: 0.86 }),
+      foliageDark: new THREE.MeshStandardMaterial({ color: 0x516841, roughness: 0.90 }),
+      trunk: new THREE.MeshStandardMaterial({ color: 0x6a5644, roughness: 0.92 }),
+      birchTrunk: new THREE.MeshStandardMaterial({ color: 0xdcd8d0, roughness: 0.84 }),
+      carSilver: new THREE.MeshStandardMaterial({ color: 0xc9cdd3, roughness: 0.20, metalness: 0.78 }),
+      carGraphite: new THREE.MeshStandardMaterial({ color: 0x7c828c, roughness: 0.22, metalness: 0.75 }),
+      carGlass: new THREE.MeshStandardMaterial({ color: 0x1d232b, roughness: 0.10, metalness: 0.55 }),
+      headlight: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff8e6, emissiveIntensity: 0.7 }),
+      taillight: new THREE.MeshStandardMaterial({ color: 0xc42828, emissive: 0xb01e1e, emissiveIntensity: 0.5 }),
+      tire: new THREE.MeshStandardMaterial({ color: 0x1f2124, roughness: 0.84 }),
+      appliance: new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.28, metalness: 0.15 }),
+      basket: new THREE.MeshStandardMaterial({ color: 0xbfa078, roughness: 0.92 }),
+      clothes1: new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.9 }),
+      clothes2: new THREE.MeshStandardMaterial({ color: 0x8f9aa4, roughness: 0.9 }),
+      clothes3: new THREE.MeshStandardMaterial({ color: 0x6e5f52, roughness: 0.9 })
+    };
+
+    // =========================================================================
+    // 3. EXACT 1:100 CAD COORDINATES & ARCHITECTURAL BUILDERS
+    // =========================================================================
+    const CX = 19.5, CZ = 14.5;
+    const px = (x) => x - CX;
+    const pz = (z) => z - CZ;
+    const WALL_H = 2.4, EXT_T = 0.25, INT_T = 0.12, BASE_Y = -2.85;
+
+    function addBox(parent, x1, x2, y1, y2, z1, z2, mat, cast = true, receive = true) {
+      const w = Math.abs(x2 - x1), h = Math.abs(y2 - y1), d = Math.abs(z2 - z1);
+      if (w < 0.001 || h < 0.001 || d < 0.001) return null;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+      m.castShadow = cast; m.receiveShadow = receive;
+      parent.add(m);
+      return m;
+    }
+
+    function addWall(parent, x1, z1, x2, z2, thickness, height, baseY, mat) {
+      const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+      if (len < 0.02) return;
+      const g = new THREE.Group();
+      g.position.set((x1 + x2) / 2, baseY, (z1 + z2) / 2);
+      g.rotation.y = -Math.atan2(dz, dx);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(len, height - 0.025, thickness), mat);
+      body.position.y = (height - 0.025) / 2;
+      body.castShadow = true; body.receiveShadow = true;
+      g.add(body);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.004, 0.026, thickness + 0.004), MAT.concreteCutCap);
+      cap.position.y = height - 0.013; cap.receiveShadow = true;
+      g.add(cap);
+      parent.add(g);
+      return g;
+    }
+
+    // Add a realistic hinged walnut door leaf (with bronze lever handle & slim frame jambs)
+    function addHingedDoor(parent, hingeX, hingeZ, width, wallAngleRad, swingRad = 0.65, height = 2.14, baseY = 0, glassDoor = false) {
+      const g = new THREE.Group();
+      g.position.set(hingeX, baseY, hingeZ);
+      g.rotation.y = wallAngleRad + swingRad;
+      if (glassDoor) {
+        addBox(g, 0, width, 0, height, -0.025, 0.025, MAT.glass, false, false);
+        addBox(g, 0, 0.055, 0, height, -0.03, 0.03, MAT.anthracite);
+        addBox(g, width - 0.055, width, 0, height, -0.03, 0.03, MAT.anthracite);
+        addBox(g, 0, width, 0, 0.055, -0.03, 0.03, MAT.anthracite);
+        addBox(g, 0, width, height - 0.055, height, -0.03, 0.03, MAT.anthracite);
+      } else {
+        addBox(g, 0, width, 0, height, -0.024, 0.024, MAT.doorLeaf);
+        // Brushed bronze lever handle on both sides
+        addBox(g, width - 0.14, width - 0.04, 1.00, 1.03, -0.07, 0.07, MAT.bronze);
+      }
+      parent.add(g);
+    }
+
+    // Add a sliding pocket door leaf partially open in its doorway
+    function addPocketDoor(parent, x1, z1, x2, z2, height = 2.14, baseY = 0, openFraction = 0.62) {
+      const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+      const visibleLen = len * (1 - openFraction);
+      const g = new THREE.Group();
+      g.position.set(x1, baseY, z1);
+      g.rotation.y = -Math.atan2(dz, dx);
+      addBox(g, 0, visibleLen, 0, height, -0.022, 0.022, MAT.doorLeaf);
+      addBox(g, visibleLen - 0.08, visibleLen - 0.03, 0.95, 1.12, -0.03, 0.03, MAT.bronze);
+      parent.add(g);
+    }
+
+    function addWallOpening(parent, x1, z1, x2, z2, thickness, height, baseY, mat, openings = []) {
+      const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+      const ux = dx / len, uz = dz / len;
+      const wallAngle = -Math.atan2(dz, dx);
+      let cursor = 0;
+      for (const op of [...openings].sort((a, b) => a.start - b.start)) {
+        if (op.start > cursor + 0.02) {
+          addWall(parent, x1 + ux * cursor, z1 + uz * cursor, x1 + ux * op.start, z1 + uz * op.start, thickness, height, baseY, mat);
+        }
+        if (op.sill && op.sill > 0.02) {
+          addWall(parent, x1 + ux * op.start, z1 + uz * op.start, x1 + ux * op.end, z1 + uz * op.end, thickness, op.sill, baseY, mat);
+        }
+        const head = op.head ?? 2.15;
+        if (head < height - 0.04) {
+          addWall(parent, x1 + ux * op.start, z1 + uz * op.start, x1 + ux * op.end, z1 + uz * op.end, thickness, height - head, baseY + head, mat);
+        }
+        const ox1 = x1 + ux * op.start, oz1 = z1 + uz * op.start;
+        const ox2 = x1 + ux * op.end, oz2 = z1 + uz * op.end;
+        const glen = op.end - op.start;
+
+        if (op.glazed) {
+          const gy1 = baseY + (op.sill || 0), gh = head - (op.sill || 0);
+          const fg = new THREE.Group();
+          fg.position.set((ox1 + ox2) / 2, gy1, (oz1 + oz2) / 2);
+          fg.rotation.y = wallAngle;
+          const glass = new THREE.Mesh(new THREE.BoxGeometry(glen - 0.05, gh - 0.05, 0.024), op.frosted ? MAT.frostedGlass : MAT.glass);
+          glass.position.y = gh / 2; fg.add(glass);
+          const ft = 0.06;
+          for (const fy of [ft / 2, gh - ft / 2]) {
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(glen, ft, ft), MAT.anthracite);
+            bar.position.y = fy; fg.add(bar);
+          }
+          const panels = op.panels || Math.max(1, Math.round(glen / 1.8));
+          for (let p = 0; p <= panels; p++) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(ft, gh, ft), MAT.anthracite);
+            m.position.set(-glen / 2 + (p / panels) * glen, gh / 2, 0);
+            m.castShadow = true; fg.add(m);
+          }
+          parent.add(fg);
+        } else if (op.door === 'hinged') {
+          addHingedDoor(parent, op.hingeEnd ? ox2 : ox1, op.hingeEnd ? oz2 : oz1, glen - 0.04,
+            op.hingeEnd ? wallAngle + Math.PI : wallAngle, op.swing ?? 0.62, head - 0.02, baseY, false);
+        } else if (op.door === 'doubleGlass') {
+          addHingedDoor(parent, ox1, oz1, glen / 2 - 0.02, wallAngle, 0.52, head - 0.02, baseY, true);
+          addHingedDoor(parent, ox2, oz2, glen / 2 - 0.02, wallAngle + Math.PI, -0.52, head - 0.02, baseY, true);
+        } else if (op.door === 'pocket') {
+          addPocketDoor(parent, ox1, oz1, ox2, oz2, head - 0.02, baseY, op.openFrac ?? 0.62);
+        }
+        cursor = op.end;
+      }
+      if (cursor < len - 0.02) {
+        addWall(parent, x1 + ux * cursor, z1 + uz * cursor, x2, z2, thickness, height, baseY, mat);
+      }
+    }
+
+    function makePolygonSlab(pointsXZ, yBottom, yTop, mat, receive = true, cast = true) {
+      const shape = new THREE.Shape();
+      pointsXZ.forEach(([x, z], i) => i === 0 ? shape.moveTo(x, -z) : shape.lineTo(x, -z));
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: yTop - yBottom, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = yBottom;
+      mesh.receiveShadow = receive; mesh.castShadow = cast;
+      return mesh;
+    }
+
+    // =========================================================================
+    // 4. MASTER SCENE GROUPS
+    // =========================================================================
+    const siteGroup = new THREE.Group();
+    const piso0Group = new THREE.Group();
+    const piso0SiteCoverGroup = new THREE.Group();
+    const basementGroup = new THREE.Group();
+    scene.add(siteGroup, piso0Group, piso0SiteCoverGroup, basementGroup);
+
+    // =========================================================================
+    // 5. SITE, TRIANGULAR PLOT, CURVING STREET & BOUNDARY WALLS
+    // =========================================================================
+    const plotPtsRaw = [
+      [3.50, 6.86], [14.96, 4.96], [38.45, 15.60], [38.50, 18.39],
+      [37.56, 19.33], [34.43, 21.27], [31.16, 22.81], [27.73, 23.62],
+      [24.17, 23.91], [20.54, 24.02], [16.73, 23.86], [13.09, 23.72],
+      [9.28, 23.57], [6.45, 23.47], [3.53, 23.34]
+    ];
+    const plotPts = plotPtsRaw.map(([x, z]) => [px(x), pz(z)]);
+
+    const southCurveRaw = [
+      [3.53, 23.34], [6.45, 23.47], [9.28, 23.57], [13.09, 23.72],
+      [16.73, 23.86], [20.54, 24.02], [24.17, 23.91], [27.73, 23.62],
+      [31.16, 22.81], [34.43, 21.27], [37.56, 19.33], [38.50, 18.39]
+    ];
+
+    // Real topographic street elevation from CAD survey (86.94 West -> 89.60 East, relative to Piso 0 = 0.0, Piso -1 = -2.85)
+    function streetY(rawX) {
+      // Smoothly rises from -2.48 m at west driveway (almost flush with garage -2.85!) up to -0.14 m at east pedestrian gate
+      const t = Math.max(0, Math.min(1, (rawX - 3.53) / (29.50 - 3.53)));
+      const smooth = t * t * (3 - 2 * t);
+      return -2.48 + smooth * 2.34;
+    }
+
+    // Build smoothly sloped curved ribbon (sidewalk, curb, asphalt, and stratified earth beneath) following streetY(x)!
+    function makeSlopedCurvedStrip(ptsRaw, offIn, offOut, yOffBot, yOffTop, mat, flatBottomY = null) {
+      const positions = [];
+      const uvs = [];
+      const inner = [], outer = [];
+      for (let i = 0; i < ptsRaw.length; i++) {
+        const prev = ptsRaw[Math.max(0, i - 1)], next = ptsRaw[Math.min(ptsRaw.length - 1, i + 1)];
+        const dx = next[0] - prev[0], dz = next[1] - prev[1], len = Math.hypot(dx, dz) || 1;
+        const nx = -dz / len, nz = dx / len;
+        const yS = streetY(ptsRaw[i][0]);
+        inner.push([px(ptsRaw[i][0] + nx * offIn), yS, pz(ptsRaw[i][1] + nz * offIn), i]);
+        outer.push([px(ptsRaw[i][0] + nx * offOut), yS, pz(ptsRaw[i][1] + nz * offOut), i]);
+      }
+      const addQuad = (a, b, c, d, u0, u1, v0, v1) => {
+        positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+        uvs.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+      };
+      for (let i = 0; i < inner.length - 1; i++) {
+        const i0 = inner[i], i1 = inner[i + 1], o0 = outer[i], o1 = outer[i + 1];
+        const u0 = i / (inner.length - 1), u1 = (i + 1) / (inner.length - 1);
+        const it0 = [i0[0], i0[1] + yOffTop, i0[2]], it1 = [i1[0], i1[1] + yOffTop, i1[2]];
+        const ot0 = [o0[0], o0[1] + yOffTop, o0[2]], ot1 = [o1[0], o1[1] + yOffTop, o1[2]];
+        const ib0 = [i0[0], flatBottomY ?? (i0[1] + yOffBot), i0[2]], ib1 = [i1[0], flatBottomY ?? (i1[1] + yOffBot), i1[2]];
+        const ob0 = [o0[0], flatBottomY ?? (o0[1] + yOffBot), o0[2]], ob1 = [o1[0], flatBottomY ?? (o1[1] + yOffBot), o1[2]];
+        // Top surface
+        addQuad(it0, ot0, ot1, it1, u0, u1, 0, 1);
+        // Outer south vertical side
+        addQuad(ob0, ob1, ot1, ot0, u0, u1, 0, 1);
+        // Inner north vertical side
+        addQuad(it0, it1, ib1, ib0, u0, u1, 0, 1);
+      }
+      // End caps (west & east)
+      const firstI = inner[0], firstO = outer[0], lastI = inner[inner.length - 1], lastO = outer[outer.length - 1];
+      addQuad(
+        [firstI[0], flatBottomY ?? (firstI[1] + yOffBot), firstI[2]],
+        [firstO[0], flatBottomY ?? (firstO[1] + yOffBot), firstO[2]],
+        [firstO[0], firstO[1] + yOffTop, firstO[2]],
+        [firstI[0], firstI[1] + yOffTop, firstI[2]], 0, 1, 0, 1
+      );
+      addQuad(
+        [lastO[0], flatBottomY ?? (lastO[1] + yOffBot), lastO[2]],
+        [lastI[0], flatBottomY ?? (lastI[1] + yOffBot), lastI[2]],
+        [lastI[0], lastI[1] + yOffTop, lastI[2]],
+        [lastO[0], lastO[1] + yOffTop, lastO[2]], 0, 1, 0, 1
+      );
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true; mesh.castShadow = true;
+      return mesh;
+    }
+
+    siteGroup.add(makePolygonSlab(plotPts, -3.55, -2.95, MAT.soil, true, true));
+    siteGroup.add(makeSlopedCurvedStrip(southCurveRaw, 0.0, 1.48, -0.34, 0.0, MAT.cobble));
+    siteGroup.add(makeSlopedCurvedStrip(southCurveRaw, 1.45, 1.56, -0.34, 0.04, MAT.concreteSmooth));
+    siteGroup.add(makeSlopedCurvedStrip(southCurveRaw, 1.54, 3.85, -0.40, -0.07, MAT.asphalt));
+    siteGroup.add(makeSlopedCurvedStrip(southCurveRaw, 0.0, 3.85, -0.35, -0.34, MAT.soil, -3.55));
+
+    // Piso 0 lawn & soil surround WITH interior stairwell shaft hole so all 16 oak stairs descending to Piso -1 are 100% visible!
+    const p0LawnPts = [
+      [px(9.15), pz(23.56)], [px(13.09), pz(23.72)], [px(16.73), pz(23.86)],
+      [px(20.54), pz(24.02)], [px(24.17), pz(23.91)], [px(27.73), pz(23.62)],
+      [px(31.16), pz(22.81)], [px(34.43), pz(21.27)], [px(37.56), pz(19.33)],
+      [px(38.50), pz(18.39)], [px(38.45), pz(15.60)], [px(14.96), pz(4.96)],
+      [px(3.50), pz(6.86)], [px(3.50), pz(10.05)], [px(9.15), pz(10.05)]
+    ];
+    {
+      const lawnShape = new THREE.Shape();
+      p0LawnPts.forEach(([x, z], i) => i === 0 ? lawnShape.moveTo(x, -z) : lawnShape.lineTo(x, -z));
+      lawnShape.closePath();
+      // Interior stairwell cutout hole (strictly inside outer polygon, opposite winding!)
+      const sh = new THREE.Path();
+      sh.moveTo(px(19.72), -pz(13.22));
+      sh.lineTo(px(19.72), -pz(17.14));
+      sh.lineTo(px(20.86), -pz(17.14));
+      sh.lineTo(px(20.86), -pz(13.22));
+      sh.closePath();
+      lawnShape.holes.push(sh);
+
+      const lg = new THREE.ExtrudeGeometry(lawnShape, { depth: 0.39, bevelEnabled: false });
+      lg.rotateX(-Math.PI / 2);
+      const lm = new THREE.Mesh(lg, MAT.lawn);
+      lm.position.y = -0.45; lm.receiveShadow = true;
+      piso0SiteCoverGroup.add(lm);
+
+      const sg = new THREE.ExtrudeGeometry(lawnShape, { depth: 2.55, bevelEnabled: false });
+      sg.rotateX(-Math.PI / 2);
+      const sm = new THREE.Mesh(sg, MAT.soil);
+      sm.position.y = -3.00; sm.receiveShadow = true;
+      piso0SiteCoverGroup.add(sm);
+    }
+
+    siteGroup.add(makePolygonSlab([
+      [px(3.72), pz(7.05)], [px(14.80), pz(5.18)], [px(14.80), pz(8.80)], [px(3.72), pz(9.85)]
+    ], -0.08, -0.03, MAT.gravel, true, false));
+
+    // Low white street boundary wall retaining the garden along the sloping street (with wide west driveway opening & east pedestrian gate)
+    for (let i = 0; i < southCurveRaw.length - 1; i++) {
+      const a = southCurveRaw[i], b = southCurveRaw[i + 1];
+      if (b[0] <= 9.35) continue;
+      const yBase = Math.min(streetY(a[0]), streetY(b[0])) - 0.15;
+      const yTopWall = 0.88; // Clean horizontal coping at +0.88 m retaining the elevated Piso 0 lawn!
+      const wH = yTopWall - yBase;
+      if (a[0] < 28.8 && b[0] > 30.2) {
+        const t1 = (28.8 - a[0]) / (b[0] - a[0]), t2 = (30.25 - a[0]) / (b[0] - a[0]);
+        addWall(siteGroup, px(a[0]), pz(a[1]), px(a[0] + (b[0] - a[0]) * t1), pz(a[1] + (b[1] - a[1]) * t1), 0.24, wH, yBase, MAT.whiteWall);
+        addWall(siteGroup, px(a[0] + (b[0] - a[0]) * t2), pz(a[1] + (b[1] - a[1]) * t2), px(b[0]), pz(b[1]), 0.24, wH, yBase, MAT.whiteWall);
+      } else {
+        addWall(siteGroup, px(a[0]), pz(a[1]), px(b[0]), pz(b[1]), 0.24, wH, yBase, MAT.whiteWall);
+      }
+    }
+    addWall(siteGroup, px(28.85), pz(23.34), px(30.20), pz(23.04), 0.06, 1.05, -0.18, MAT.anthracite);
+    addWall(siteGroup, px(3.53), pz(23.34), px(3.50), pz(6.86), 0.22, 3.60, -2.55, MAT.whiteWall);
+    addWall(siteGroup, px(3.50), pz(6.86), px(14.96), pz(4.96), 0.22, 1.25, -0.20, MAT.whiteWall);
+    addWall(siteGroup, px(26.69), pz(10.27), px(38.45), pz(15.60), 0.22, 1.25, -0.20, MAT.whiteWall);
+    addWall(siteGroup, px(38.45), pz(15.60), px(38.50), pz(18.39), 0.22, 1.15, -0.20, MAT.whiteWall);
+
+    // =========================================================================
+    // 6. PISO 0 — COMPLETE ARCHITECTURAL SHELL (EVERY WALL, DOOR & WINDOW!)
+    // =========================================================================
+    // Floors — Bathrooms use LIGHT OAK WOOD PLANKS in the dry zone + WHITE/MARBLE SHOWER TRAYS (matching the 3 reference renders!)
+    addBox(piso0Group, px(5.95), px(10.85), -0.22, 0.0, pz(9.80), pz(14.40), MAT.oakFloor, false, true);
+    addBox(piso0Group, px(5.88), px(9.45), -0.30, -0.02, pz(13.85), pz(14.52), MAT.concreteSmooth, true, true);
+    addBox(piso0Group, px(10.75), px(13.30), -0.22, 0.0, pz(8.85), pz(12.05), MAT.oakFloor, false, true);
+    // Master Private Bath (6.05 m²): oak wood dry floor + white shower tray across north end!
+    addBox(piso0Group, px(13.30), px(15.80), -0.22, 0.0, pz(9.95), pz(12.05), MAT.oakFloor, false, true);
+    addBox(piso0Group, px(13.30), px(15.80), -0.21, 0.015, pz(8.92), pz(9.95), MAT.porcelain, false, true);
+    addBox(piso0Group, px(10.75), px(15.80), -0.22, 0.0, pz(11.95), pz(13.20), MAT.oakFloor, false, true);
+    addBox(piso0Group, px(9.35), px(19.70), -0.22, 0.0, pz(13.15), pz(18.50), MAT.oakFloor, false, true);
+    // Seamless oak floor landing south of staircase (connecting kitchen/living smoothly to entrance hall!)
+    addBox(piso0Group, px(19.65), px(20.95), -0.22, 0.0, pz(17.12), pz(18.55), MAT.oakFloor, false, true);
+    // Crisp plaster inner stairwell shaft walls & bottom basement landing floor visible when looking down stairs from Piso 0
+    addBox(piso0Group, px(19.66), px(19.74), BASE_Y, 0.0, pz(13.20), pz(17.16), MAT.interiorWall, false, true);
+    addBox(piso0Group, px(20.84), px(20.92), BASE_Y, 0.0, pz(13.20), pz(17.16), MAT.interiorWall, false, true);
+    addBox(piso0Group, px(19.68), px(20.90), BASE_Y, 0.0, pz(13.16), pz(13.24), MAT.interiorWall, false, true);
+    addBox(piso0Group, px(19.68), px(20.90), BASE_Y - 0.10, BASE_Y, pz(13.20), pz(17.16), MAT.basementFloor, false, true);
+
+    piso0Group.add(makePolygonSlab([
+      [px(15.70), pz(9.10)], [px(22.20), pz(12.25)], [px(22.20), pz(15.00)],
+      [px(23.70), pz(16.55)], [px(25.10), pz(16.55)], [px(25.10), pz(18.55)],
+      [px(20.90), pz(18.55)], [px(20.90), pz(13.20)], [px(15.70), pz(13.20)]
+    ], -0.22, 0.0, MAT.oakFloor, true, false));
+
+    // Guest Bathroom (8.40 m²): OAK WOOD dry floor + WHITE VEINED CALACATTA MARBLE floor in north shower!
+    piso0Group.add(makePolygonSlab([
+      [px(22.10), pz(14.15)], [px(25.10), pz(14.15)], [px(25.10), pz(16.65)],
+      [px(23.50), pz(16.65)], [px(22.45), pz(16.10)], [px(22.10), pz(15.00)]
+    ], -0.22, 0.005, MAT.oakFloor, true, false));
+    piso0Group.add(makePolygonSlab([
+      [px(22.10), pz(12.25)], [px(25.10), pz(13.60)], [px(25.10), pz(14.20)], [px(22.10), pz(14.20)]
+    ], -0.21, 0.015, MAT.calacatta, true, false));
+
+    // --- EXTERIOR WALLS & WINDOWS OF PISO 0 ---
+    // Master bedroom west wall (with corner return), north wall & full south glazed sliding window
+    addWall(piso0Group, px(6.05), pz(9.20), px(6.05), pz(14.38), EXT_T, WALL_H, 0, MAT.concreteExt);
+    addWall(piso0Group, px(6.05), pz(9.88), px(10.80), pz(9.88), EXT_T, WALL_H, 0, MAT.concreteExt);
+    addWallOpening(piso0Group, px(6.05), pz(14.38), px(9.45), pz(14.38), EXT_T, WALL_H, 0, MAT.concreteExt, [
+      { start: 0.25, end: 3.15, sill: 0.08, head: 2.32, glazed: true, panels: 2 }
+    ]);
+    // Walk-in closet west wall (with glazed clerestory/window overlooking NW courtyard) & north wall
+    addWallOpening(piso0Group, px(10.70), pz(8.92), px(10.70), pz(9.95), EXT_T, WALL_H, 0, MAT.concreteExt, [
+      { start: 0.15, end: 0.85, sill: 0.08, head: 2.28, glazed: true, panels: 1 }
+    ]);
+    // North wall of Walk-in closet & Master Private Bath — with "Fixo e vidro fosco" window in shower niche!
+    addWallOpening(piso0Group, px(10.70), pz(8.92), px(15.10), pz(8.92), EXT_T, WALL_H, 0, MAT.concreteExt, [
+      { start: 3.45, end: 4.25, sill: 0.20, head: 2.28, glazed: true, frosted: true, panels: 1 }
+    ]);
+    // Living room west wall (solid TV wall + tall south corner window)
+    addWallOpening(piso0Group, px(9.45), pz(13.18), px(9.45), pz(18.50), EXT_T, WALL_H, 0, MAT.concreteExt, [
+      { start: 3.60, end: 5.05, sill: 0.04, head: 2.32, glazed: true, panels: 1 }
+    ]);
+    // Living / Dining / Kitchen FULL SOUTH SLIDING GLASS DOORS (4 wide panels opening to Alpendre)
+    addWallOpening(piso0Group, px(9.45), pz(18.48), px(19.65), pz(18.48), EXT_T, WALL_H, 0, MAT.concreteExt, [
+      { start: 0.18, end: 9.95, sill: 0.0, head: 2.34, glazed: true, panels: 4 }
+    ]);
+    // Entrance Hall SOUTH FACADE — with DOUBLE FRENCH GLASS DOORS opening to olive-tree garden!
+    addWallOpening(piso0Group, px(19.65), pz(18.53), px(25.10), pz(18.53), EXT_T, WALL_H, 0, MAT.concreteExt, [
+      { start: 1.45, end: 3.45, sill: 0.0, head: 2.28, door: 'doubleGlass' }
+    ]);
+    // Guest Bath + Entrance Hall EAST EXTERIOR WALL — frosted slit window + MAIN ENTRANCE DOOR!
+    addWallOpening(piso0Group, px(25.05), pz(13.55), px(25.05), pz(18.53), EXT_T, WALL_H, 0, MAT.concreteExt, [
+      { start: 1.20, end: 2.45, sill: 0.90, head: 2.25, glazed: true, frosted: true, panels: 1 }, // Guest bath frosted window
+      { start: 3.45, end: 4.70, sill: 0.0, head: 2.26, glazed: false }                           // Main entrance doorway
+    ]);
+    // Solid walnut pivot front entrance door ("Entrada principal") with bronze bar pull
+    const mainDoor = new THREE.Group();
+    mainDoor.position.set(px(25.02), 0, pz(18.22));
+    mainDoor.rotation.y = Math.PI - 0.55;
+    addBox(mainDoor, -0.04, 0.04, 0.0, 2.24, 0.0, 1.18, MAT.walnutDark);
+    addBox(mainDoor, -0.08, 0.08, 0.78, 1.62, 1.00, 1.03, MAT.bronze);
+    piso0Group.add(mainDoor);
+
+    // Dark anthracite vertical aluminium slats on east façade (next to jacuzzi)
+    for (let sz = 13.70; sz <= 16.82; sz += 0.14) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.055, WALL_H, 0.042), MAT.anthracite);
+      slat.position.set(px(25.23), WALL_H / 2, pz(sz));
+      slat.castShadow = true; piso0Group.add(slat);
+    }
+
+    // --- INTERIOR WALLS & EVERY DOOR LEAF OF PISO 0 ---
+    // Master bedroom <-> Walk-in closet wall (solid behind both wardrobes, open passage at south)
+    addWall(piso0Group, px(10.82), pz(9.88), px(10.82), pz(11.95), INT_T, WALL_H, 0, MAT.interiorWall);
+    // Walk-in closet <-> Master private bath wall
+    addWall(piso0Group, px(13.28), pz(8.98), px(13.28), pz(11.95), INT_T, WALL_H, 0, MAT.interiorWall);
+    // South wall of Walk-in closet & Private bath — WITH BOTH POCKET DOORS!
+    addWallOpening(piso0Group, px(10.82), pz(11.95), px(15.75), pz(11.95), INT_T, WALL_H, 0, MAT.interiorWall, [
+      { start: 0.45, end: 1.45, sill: 0, head: 2.15, door: 'pocket', openFrac: 0.65 }, // Walk-in closet pocket door
+      { start: 3.10, end: 3.95, sill: 0, head: 2.15, door: 'pocket', openFrac: 0.55 }  // Master private bath pocket door
+    ]);
+    // Shower niche stub wall inside Master Private Bath (right side of shower)
+    addWall(piso0Group, px(14.85), pz(9.10), px(14.85), pz(9.95), INT_T, WALL_H, 0, MAT.interiorWall);
+    // East wall of Master Suite — WITH HINGED MASTER SUITE DOOR!
+    addWallOpening(piso0Group, px(15.75), pz(9.35), px(15.75), pz(13.18), INT_T, WALL_H, 0, MAT.interiorWall, [
+      { start: 2.75, end: 3.68, sill: 0, head: 2.16, door: 'hinged', swing: 0.65 }
+    ]);
+    // Main north wall of Living / Dining / Kitchen — WITH INTERIOR DOOR separating Corridor and Living/Kitchen!
+    addWallOpening(piso0Group, px(9.45), pz(13.18), px(20.90), pz(13.18), INT_T, WALL_H, 0, MAT.interiorWall, [
+      { start: 6.38, end: 7.70, sill: 0, head: 2.24, door: 'hinged', swing: 0.62 }
+    ]);
+
+    // --- COMPLETE ARCHITECTURAL STAIRCASE (16 TREADS + STRINGERS + LED STEP LIGHTS + GLASS BALUSTRADE + CONTINUOUS HANDRAIL) ---
+    {
+      // West structural wall separating kitchen from stairs (full cut height up to kitchen cabinets)
+      addWall(piso0Group, px(19.68), pz(13.18), px(19.68), pz(17.16), INT_T, WALL_H, 0, MAT.interiorWall);
+      // East staircase parapet wall (low 0.92m concrete/plaster knee wall + frameless glass screen + walnut handrail cap!)
+      addWall(piso0Group, px(20.90), pz(13.18), px(20.90), pz(17.16), INT_T, 0.92, 0, MAT.interiorWall);
+      addBox(piso0Group, px(20.84), px(20.96), 0.92, 0.96, pz(13.18), pz(17.16), MAT.walnut); // Walnut parapet cap
+      addBox(piso0Group, px(20.89), px(20.92), 0.96, 1.32, pz(13.22), pz(17.12), MAT.glass, false, false);
+      addBox(piso0Group, px(20.87), px(20.94), 1.32, 1.35, pz(13.20), pz(17.14), MAT.anthracite); // Slim metal top rail
+
+      // 16 high-contrast architectural oak treads + crisp dark shadow-reveal risers + warm step LEDs (exact plan 02..16!)
+      const STAIR_N = 16;
+      const zStart = pz(17.10), zEnd = pz(13.30);
+      const treadD = (zStart - zEnd) / STAIR_N;
+      const riseH = Math.abs(BASE_Y) / STAIR_N;
+
+      // Stepped structural concrete stringer beam underneath the entire flight
+      const flightLen = Math.hypot(zStart - zEnd, Math.abs(BASE_Y));
+      const flightAng = Math.atan2(Math.abs(BASE_Y), zStart - zEnd);
+      const stringer = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.22, flightLen), MAT.concreteSmooth);
+      stringer.position.set(px(20.29), BASE_Y / 2 - 0.14, (zStart + zEnd) / 2);
+      stringer.rotation.x = -flightAng;
+      stringer.castShadow = true; stringer.receiveShadow = true;
+      siteGroup.add(stringer);
+
+      for (let i = 0; i < STAIR_N; i++) {
+        const yTop = -i * riseH;
+        const zFront = zStart - i * treadD;
+        const zBack = zFront - treadD;
+        // Dark crisp shadow-gap riser + warm oak tread + subtle walnut front edge nosing so every single step is unmistakable!
+        addBox(siteGroup, px(19.75), px(20.83), yTop - riseH, yTop - 0.045, zBack, zFront - 0.02, MAT.anthracite);
+        addBox(siteGroup, px(19.75), px(20.83), yTop - 0.045, yTop, zBack - 0.01, zFront + 0.012, MAT.oakFloor);
+        addBox(siteGroup, px(19.75), px(20.83), yTop - 0.045, yTop + 0.004, zFront - 0.016, zFront + 0.016, MAT.walnutDark);
+        // Recessed warm step LED light strip on west side every 2nd step
+        if (i % 2 === 0) {
+          addBox(siteGroup, px(19.76), px(19.81), yTop + 0.12, yTop + 0.17, zBack + 0.05, zFront - 0.05, MAT.warmGlow, false, false);
+        }
+      }
+
+      // Continuous descending walnut + brushed bronze wall-mounted handrail along the west stair wall!
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, flightLen + 0.2), MAT.walnut);
+      rail.position.set(px(19.80), BASE_Y / 2 + 0.90, (zStart + zEnd) / 2);
+      rail.rotation.x = -flightAng;
+      rail.castShadow = true;
+      siteGroup.add(rail);
+      // 4 bronze wall brackets holding the handrail
+      for (let b = 0; b <= 3; b++) {
+        const t = b / 3;
+        addBox(siteGroup, px(19.73), px(19.80), t * BASE_Y + 0.87, t * BASE_Y + 0.91, zStart - t * (zStart - zEnd) - 0.02, zStart - t * (zStart - zEnd) + 0.02, MAT.bronze);
+      }
+      // Subtle top landing framing strip (step 16 threshold)
+      addBox(piso0Group, px(19.72), px(20.86), -0.005, 0.01, pz(17.12), pz(17.18), MAT.bronze, false, true);
+    }
+
+    // --- GUEST BATHROOM (I.S. GERAL 8.40 m²) — EXACT CURVED WALL + WEST SLIDING POCKET DOOR! ---
+    // West straight wall WITH the sliding pocket door entering from the corridor (exact plan position!)
+    addWallOpening(piso0Group, px(22.12), pz(12.35), px(22.12), pz(14.85), INT_T, WALL_H, 0, MAT.interiorWall, [
+      { start: 1.35, end: 2.28, sill: 0, head: 2.15, door: 'pocket', openFrac: 0.62 }
+    ]);
+    // Smooth 32-segment curved wall continuing SOLID all the way to the east exterior wall (x = 25.05) behind the toilet!
+    {
+      const cxArc = px(23.72), czArc = pz(14.85), rOut = 1.60, rIn = rOut - INT_T;
+      const shape = new THREE.Shape();
+      shape.moveTo(px(22.12), -pz(14.85));
+      for (let i = 1; i <= 32; i++) {
+        const a = Math.PI - (i / 32) * (Math.PI * 0.5);
+        shape.lineTo(cxArc + Math.cos(a) * rOut, -(czArc + Math.sin(a) * rOut));
+      }
+      shape.lineTo(px(25.05), -(czArc + rOut));
+      shape.lineTo(px(25.05), -(czArc + rIn));
+      for (let i = 32; i >= 0; i--) {
+        const a = Math.PI - (i / 32) * (Math.PI * 0.5);
+        shape.lineTo(cxArc + Math.cos(a) * rIn, -(czArc + Math.sin(a) * rIn));
+      }
+      shape.closePath();
+
+      const bodyGeo = new THREE.ExtrudeGeometry(shape, { depth: WALL_H - 0.025, bevelEnabled: false });
+      bodyGeo.rotateX(-Math.PI / 2);
+      const body = new THREE.Mesh(bodyGeo, MAT.interiorWall);
+      body.castShadow = true; body.receiveShadow = true;
+      piso0Group.add(body);
+
+      const capGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.026, bevelEnabled: false });
+      capGeo.rotateX(-Math.PI / 2);
+      const cap = new THREE.Mesh(capGeo, MAT.concreteCutCap);
+      cap.position.y = WALL_H - 0.025;
+      piso0Group.add(cap);
+    }
+
+    // --- DIAGONAL NORTH-EAST BEDROOM WING (EXACT 24.38° CAD ANGLE + TRUE VERTICAL WEST GLAZED WALL!) ---
+    const wingAngle = THREE.MathUtils.degToRad(24.38);
+    const wingGroup = new THREE.Group();
+    wingGroup.position.set(px(14.96), 0, pz(4.96));
+    wingGroup.rotation.y = -wingAngle;
+    piso0Group.add(wingGroup);
+
+    const WING_L = 12.87, WING_D = 4.15;
+    // Exact Bed 1 floor polygon extending to the true vertical north-south west wall (x = 14.96, z = 4.96..8.92)!
+    const bed1WorldPts = [
+      [px(14.96), pz(4.96)],
+      [px(14.96 + 4.95 * Math.cos(wingAngle)), pz(4.96 + 4.95 * Math.sin(wingAngle))],
+      [px(14.96 + 4.95 * Math.cos(wingAngle) - (WING_D - 0.06) * Math.sin(wingAngle)), pz(4.96 + 4.95 * Math.sin(wingAngle) + (WING_D - 0.06) * Math.cos(wingAngle))],
+      [px(14.96), pz(8.92)]
+    ];
+    piso0Group.add(makePolygonSlab(bed1WorldPts, -0.22, 0.0, MAT.oakFloor, true, false));
+    // Vertical NORTH-SOUTH WEST EXTERIOR WALL of Bedroom 1 — WITH FULL-HEIGHT SLIDING GLASS WINDOW!
+    addWallOpening(piso0Group, px(14.96), pz(4.96), px(14.96), pz(8.92), EXT_T, WALL_H, 0, MAT.concreteExt, [
+      { start: 0.65, end: 3.45, sill: 0.06, head: 2.32, glazed: true, panels: 2 }
+    ]);
+
+    // Shared bath (6.10 m²): OAK WOOD dry floor + WHITE SHOWER TRAY on north end! & Bedroom 2 oak floor
+    addBox(wingGroup, 4.95, 7.20, -0.22, 0.0, 1.25, WING_D - 0.10, MAT.oakFloor, false, true);
+    addBox(wingGroup, 4.95, 7.20, -0.21, 0.015, 0.18, 1.28, MAT.porcelain, false, true);
+    addBox(wingGroup, 7.20, WING_L - 0.15, -0.22, 0.0, 0.12, WING_D - 0.10, MAT.oakFloor, false, true);
+
+    // Wing north exterior wall (long 12.87 m diagonal boundary wall)
+    addWall(wingGroup, 0.0, 0.12, WING_L, 0.12, EXT_T, WALL_H, 0, MAT.concreteExt);
+    // Wing east exterior wall overlooking east garden (full-height sliding glass doors for Bedroom 2!)
+    addWallOpening(wingGroup, WING_L - 0.12, 0.12, WING_L - 0.12, WING_D, EXT_T, WALL_H, 0, MAT.concreteExt, [
+      { start: 0.35, end: 3.65, sill: 0.04, head: 2.32, glazed: true, panels: 2 }
+    ]);
+    // Wing south wall facing corridor — ONLY 2 doors (Suite Left Bedroom & Right Bedroom); middle bathroom has NO corridor door!
+    addWallOpening(wingGroup, 1.62, WING_D - 0.06, WING_L - 0.12, WING_D - 0.06, INT_T, WALL_H, 0, MAT.interiorWall, [
+      { start: 1.60, end: 2.50, sill: 0, head: 2.15, door: 'hinged', swing: -0.65 }, // Suite Bedroom (left) door from corridor
+      { start: 5.80, end: 6.70, sill: 0, head: 2.15, door: 'hinged', swing: -0.65 }  // Bedroom 2 (right) door from corridor
+    ]);
+    // Interior divider between Left Suite Bedroom & En-Suite Bath — WITH DIRECT EN-SUITE DOOR FROM THE BEDROOM!
+    addWallOpening(wingGroup, 4.95, 0.24, 4.95, WING_D - 0.12, INT_T, WALL_H, 0, MAT.interiorWall, [
+      { start: 2.75, end: 3.60, sill: 0, head: 2.15, door: 'hinged', swing: -0.62 } // Direct Bedroom -> En-Suite Bath door!
+    ]);
+    addWall(wingGroup, 7.20, 0.24, 7.20, WING_D - 0.12, INT_T, WALL_H, 0, MAT.interiorWall);
+
+    // =========================================================================
+    // 7. ALPENDRE, ENTRANCE GARDEN BED, MOON-GATE WALL & JACUZZI
+    // =========================================================================
+    addBox(piso0Group, px(10.02), px(19.05), -0.22, 0.0, pz(18.55), pz(21.65), MAT.terraceTile, false, true);
+    addBox(piso0Group, px(9.25), px(10.02), -0.22, 0.24, pz(18.55), pz(21.65), MAT.concreteSmooth, true, true);
+    addBox(piso0Group, px(9.35), px(9.92), 0.18, 0.26, pz(18.65), pz(21.55), MAT.soilTop, false, true);
+    addBox(piso0Group, px(9.22), px(19.15), 2.38, 2.56, pz(18.38), pz(21.78), MAT.concreteSmooth, true, true);
+    addBox(piso0Group, px(10.4), px(18.4), 2.365, 2.38, pz(20.0), pz(20.12), MAT.warmGlow, false, false);
+    for (const cx of [10.12, 14.55, 18.95]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.40, 0.10), MAT.anthracite);
+      col.position.set(px(cx), 1.20, pz(21.58)); col.castShadow = true; piso0Group.add(col);
+    }
+
+    // Enclosed landscaped planter box in front of entrance hall glazing (3 olive trees)
+    addBox(piso0Group, px(19.10), px(25.15), -0.10, 0.24, pz(18.65), pz(20.70), MAT.concreteSmooth, true, true);
+    addBox(piso0Group, px(19.28), px(24.97), 0.16, 0.26, pz(18.83), pz(20.52), MAT.soilTop, false, true);
+
+    // Thin board-formed concrete garden wall continuing entrance-hall façade east with 2.5 m circular opening
+    {
+      const wallX0 = px(25.10), wallLen = 7.75, wallH = 2.85;
+      const circleLocalX = px(29.55) - wallX0, circleCenterY = 1.32, circleR = 1.25;
+      const mgShape = new THREE.Shape();
+      mgShape.moveTo(0, 0); mgShape.lineTo(wallLen, 0); mgShape.lineTo(wallLen, wallH); mgShape.lineTo(0, wallH); mgShape.closePath();
+      const hole = new THREE.Path();
+      hole.absarc(circleLocalX, circleCenterY, circleR, 0, Math.PI * 2, true);
+      mgShape.holes.push(hole);
+      const mgGeo = new THREE.ExtrudeGeometry(mgShape, { depth: 0.24, bevelEnabled: false, curveSegments: 56 });
+      const mgMesh = new THREE.Mesh(mgGeo, MAT.concreteExt);
+      mgMesh.position.set(wallX0, -0.06, pz(18.53) - 0.12);
+      mgMesh.castShadow = true; mgMesh.receiveShadow = true;
+      piso0Group.add(mgMesh);
+      for (let sx = 25.35; sx <= 26.80; sx += 0.14) {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.40, 0.06), MAT.anthracite);
+        s.position.set(px(sx), 1.15, pz(18.53)); s.castShadow = true; piso0Group.add(s);
+      }
+    }
+
+    // Stepping-stone path passing straight THROUGH the 2.5m circular opening to front door
+    for (const [sx, sz, sw, sd] of [
+      [29.55, 22.45, 1.48, 0.56], [29.55, 21.65, 1.48, 0.56], [29.55, 20.85, 1.48, 0.56],
+      [29.55, 20.05, 1.48, 0.56], [29.55, 19.25, 1.48, 0.56], [29.55, 18.45, 1.48, 0.68],
+      [29.55, 17.65, 1.48, 0.56], [28.15, 17.55, 0.72, 1.28], [27.25, 17.55, 0.72, 1.28],
+      [26.35, 17.55, 0.72, 1.28], [25.55, 17.55, 0.72, 1.28]
+    ]) addBox(piso0Group, px(sx - sw / 2), px(sx + sw / 2), -0.08, -0.01, pz(sz - sd / 2), pz(sz + sd / 2), MAT.concreteSmooth, false, true);
+
+    // Luxury white square jacuzzi with moulded inner bench seats, 4 pillows & turquoise water
+    {
+      const jx = px(27.25), jz = pz(15.25), jr = 1.08, rim = 0.17;
+      addBox(piso0Group, jx - 1.72, jx + 1.72, -0.08, 0.14, jz - 1.72, jz + 1.72, MAT.concreteSmooth, true, true);
+      addBox(piso0Group, jx - 1.42, jx + 1.42, 0.14, 0.34, jz - 1.42, jz + 1.42, MAT.concreteSmooth, true, true);
+      addBox(piso0Group, jx - jr, jx + jr, 0.34, 0.50, jz - jr, jz + jr, MAT.porcelain, true, true);
+      addBox(piso0Group, jx - jr, jx + jr, 0.50, 1.02, jz - jr, jz - jr + rim, MAT.porcelain, true, true);
+      addBox(piso0Group, jx - jr, jx + jr, 0.50, 1.02, jz + jr - rim, jz + jr, MAT.porcelain, true, true);
+      addBox(piso0Group, jx - jr, jx - jr + rim, 0.50, 1.02, jz - jr + rim, jz + jr - rim, MAT.porcelain, true, true);
+      addBox(piso0Group, jx + jr - rim, jx + jr, 0.50, 1.02, jz - jr + rim, jz + jr - rim, MAT.porcelain, true, true);
+      addBox(piso0Group, jx - jr + rim, jx + jr - rim, 0.50, 0.72, jz - jr + rim, jz - jr + 0.50, MAT.porcelain, false, true);
+      addBox(piso0Group, jx - jr + rim, jx - jr + 0.50, 0.50, 0.72, jz - jr + rim, jz + jr - rim, MAT.porcelain, false, true);
+      for (const [pxo, pzo, rx, rz] of [[0, -jr+0.12, 0.36, 0.10], [0, jr-0.12, 0.36, 0.10], [-jr+0.12, 0, 0.10, 0.36], [jr-0.12, 0, 0.10, 0.36]]) {
+        addBox(piso0Group, jx + pxo - rx/2, jx + pxo + rx/2, 0.96, 1.06, jz + pzo - rz/2, jz + pzo + rz/2, MAT.anthracite);
+      }
+      addBox(piso0Group, jx - jr + rim, jx + jr - rim, 0.50, 0.90, jz - jr + rim, jz + jr - rim, MAT.water, false, true);
+    }
+
+    // =========================================================================
+    // 8. COMPLETE LUXURY FURNITURE, ALL MISSING CLOSETS & DOUBLE VANITIES
+    // =========================================================================
+    function addLuxuryBed(parent, cx, cz, width, length, rotY = 0) {
+      const g = new THREE.Group();
+      g.position.set(cx, 0, cz); g.rotation.y = rotY;
+      addBox(g, -width * 0.90, width * 0.90, 0.0, 0.015, -length * 0.38, length * 0.65, MAT.rug, false, true);
+      addBox(g, -width / 2 - 0.04, width / 2 + 0.04, 0.08, 0.30, -length / 2, length / 2, MAT.walnut);
+      addBox(g, -width / 2 - 0.42, width / 2 + 0.42, 0.0, 1.12, -length / 2 - 0.08, -length / 2 + 0.02, MAT.walnut);
+      addBox(g, -width / 2, width / 2, 0.52, 1.06, -length / 2 + 0.02, -length / 2 + 0.09, MAT.beigeFabric);
+      addBox(g, -width / 2 + 0.03, width / 2 - 0.03, 0.30, 0.54, -length / 2 + 0.09, length / 2 - 0.04, MAT.porcelain);
+      addBox(g, -width / 2, width / 2, 0.34, 0.58, -0.18, length / 2 - 0.02, MAT.creamFabric);
+      addBox(g, -width / 2 - 0.02, width / 2 + 0.02, 0.36, 0.60, length * 0.20, length / 2 - 0.04, MAT.taupeThrow);
+      for (const sx of [-1, 1]) {
+        addBox(g, sx * 0.06, sx * (width / 2 - 0.10), 0.54, 0.72, -length / 2 + 0.14, -length / 2 + 0.42, MAT.porcelain);
+        addBox(g, sx * 0.12, sx * (width / 2 - 0.18), 0.56, 0.70, -length / 2 + 0.42, -length / 2 + 0.62, MAT.beigeFabric);
+        const nx = sx * (width / 2 + 0.30);
+        addBox(g, nx - 0.22, nx + 0.22, 0.24, 0.46, -length / 2 + 0.02, -length / 2 + 0.42, MAT.walnut);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.16, 12), MAT.bronze);
+        base.position.set(nx, 0.54, -length / 2 + 0.22); g.add(base);
+        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.14, 14), MAT.warmGlow);
+        shade.position.set(nx, 0.68, -length / 2 + 0.22); g.add(shade);
+      }
+      parent.add(g);
+    }
+
+    // Closed walnut built-in wardrobe with visible door panel seams & vertical brushed bronze handles!
+    function addBuiltInCloset(parent, x1, x2, z1, z2, doorsCount = 4, faceDir = -1, height = 2.22) {
+      addBox(parent, x1, x2, 0.0, height, z1, z2, MAT.walnut);
+      const len = Math.abs(z2 - z1), zMin = Math.min(z1, z2);
+      const faceX = faceDir > 0 ? Math.max(x1, x2) + 0.008 : Math.min(x1, x2) - 0.008;
+      const doorW = len / doorsCount;
+      for (let i = 1; i < doorsCount; i++) {
+        // Subtle vertical reveal seam between cabinet doors
+        addBox(parent, faceX - 0.008, faceX + 0.008, 0.02, height - 0.02, zMin + i * doorW - 0.006, zMin + i * doorW + 0.006, MAT.walnutDark, false, false);
+      }
+      for (let i = 0; i < doorsCount; i++) {
+        const hz = zMin + (i + (i % 2 === 0 ? 0.85 : 0.15)) * doorW;
+        addBox(parent, faceX - 0.014, faceX + 0.014, 0.88, 1.42, hz - 0.012, hz + 0.012, MAT.bronze, false, false);
+      }
+    }
+
+    // Open walk-in closet with clothes on chrome rod, drawers & warm vertical LEDs
+    function addOpenWardrobe(parent, x1, x2, z1, z2, facingDir = 1) {
+      addBox(parent, x1, x2, 0.0, 2.15, z1, z2, MAT.walnut);
+      const cx = (x1 + x2) / 2, len = Math.abs(z2 - z1);
+      const faceX = facingDir > 0 ? x2 - 0.04 : x1 + 0.04;
+      addBox(parent, Math.min(cx, faceX), Math.max(cx, faceX) + facingDir * 0.05, 0.06, 0.68, z1 + 0.06, z2 - 0.06, MAT.walnutDark);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, len - 0.16, 8), MAT.chrome);
+      rod.rotation.x = Math.PI / 2; rod.position.set(faceX, 1.72, (z1 + z2) / 2); parent.add(rod);
+      const cmats = [MAT.clothes1, MAT.clothes2, MAT.clothes3, MAT.creamFabric];
+      let idx = 0;
+      for (let gz = Math.min(z1, z2) + 0.16; gz < Math.max(z1, z2) - 0.14; gz += 0.13) {
+        addBox(parent, faceX - 0.14, faceX + 0.14, 0.96, 1.70, gz - 0.04, gz + 0.04, cmats[idx++ % cmats.length], false, true);
+      }
+      addBox(parent, faceX - 0.01, faceX + 0.01, 1.88, 1.92, z1 + 0.1, z2 - 0.1, MAT.warmGlow, false, false);
+    }
+
+    // =========================================================================
+    // BESPOKE 3-BATHROOM BUILDERS (FAITHFUL TO THE 3 REFERENCE RENDERS + PLAN!)
+    // =========================================================================
+    function addWallHungToilet(parent, x, z, rotY = 0, addBronzeFlush = false) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z); g.rotation.y = rotY;
+      // Sleek rounded wall-hung porcelain bowl (+Z forward)
+      addBox(g, -0.18, 0.18, 0.16, 0.42, -0.24, 0.14, MAT.porcelain);
+      const front = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.26, 16), MAT.porcelain);
+      front.position.set(0, 0.29, 0.14); front.castShadow = true; g.add(front);
+      addBox(g, -0.17, 0.17, 0.42, 0.45, -0.22, 0.26, MAT.porcelain);
+      if (addBronzeFlush) addBox(g, -0.11, 0.11, 0.96, 1.10, -0.26, -0.24, MAT.bronze, false, false);
+      parent.add(g);
+    }
+
+    function addRainShowerSet(parent, wallX, wallZ, rotY, glassW, isSmoked = false, withTowelBar = true) {
+      const g = new THREE.Group();
+      g.position.set(wallX, 0, wallZ); g.rotation.y = rotY;
+      // Brushed bronze arm & square rain shower head
+      addBox(g, -0.02, 0.02, 2.08, 2.12, 0.0, 0.36, MAT.bronze);
+      addBox(g, -0.14, 0.14, 2.04, 2.08, 0.22, 0.50, MAT.bronze);
+      // Bronze thermostatic mixer plate + handheld wand
+      addBox(g, -0.06, 0.06, 1.05, 1.24, 0.0, 0.04, MAT.bronze);
+      addBox(g, -0.16, -0.12, 1.04, 1.28, 0.02, 0.06, MAT.bronze);
+      parent.add(g);
+    }
+
+    // Master Suite: luxury bed + 4-door wardrobe + open walk-in closet + BESPOKE I.S. PRIVADA (6.05 m² — Render 3!)
+    addLuxuryBed(piso0Group, px(8.15), pz(11.35), 1.82, 2.08, 0);
+    addBuiltInCloset(piso0Group, px(10.12), px(10.74), pz(10.02), pz(11.90), 4, -1, 2.22);
+    addOpenWardrobe(piso0Group, px(10.90), px(11.50), pz(9.15), pz(11.75), 1);
+    addOpenWardrobe(piso0Group, px(12.60), px(13.18), pz(9.15), pz(11.75), -1);
+
+    // --- BATHROOM 1: I.S. PRIVADA (6.05 m² — matches Render 3!) ---
+    {
+      // White Calacatta veined marble wall cladding on west, north & east shower walls
+      addBox(piso0Group, px(13.34), px(13.37), 0.0, 2.36, pz(9.05), pz(11.88), MAT.calacatta, false, true);
+      addBox(piso0Group, px(13.36), px(15.68), 0.0, 2.36, pz(9.04), pz(9.07), MAT.calacatta, false, true);
+      // WEST WALL: Long white marble double-sink counter + FLUTED WALNUT floating cabinet + open towel shelf!
+      addBox(piso0Group, px(13.38), px(13.90), 0.52, 0.78, pz(10.02), pz(11.76), MAT.flutedWalnut);
+      addBox(piso0Group, px(13.38), px(13.92), 0.78, 0.90, pz(10.00), pz(11.78), MAT.calacatta);
+      // Recessed double basins + bronze wall-mounted taps
+      for (const bz of [10.45, 11.30]) {
+        addBox(piso0Group, px(13.48), px(13.80), 0.87, 0.915, pz(bz - 0.22), pz(bz + 0.22), MAT.porcelain);
+        addBox(piso0Group, px(13.38), px(13.56), 1.02, 1.05, pz(bz - 0.02), pz(bz + 0.02), MAT.bronze);
+        // Oval bronze-framed mirror (scaled cylinder disc!)
+        const mFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.03, 24), MAT.bronze);
+        mFrame.rotation.z = Math.PI / 2; mFrame.scale.set(1.38, 1, 1);
+        mFrame.position.set(px(13.39), 1.56, pz(bz)); piso0Group.add(mFrame);
+        const mGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.265, 0.035, 24), MAT.mirror);
+        mGlass.rotation.z = Math.PI / 2; mGlass.scale.set(1.38, 1, 1);
+        mGlass.position.set(px(13.40), 1.56, pz(bz)); piso0Group.add(mGlass);
+      }
+      // Warm bronze wall sconce between the 2 oval mirrors
+      addBox(piso0Group, px(13.39), px(13.46), 1.48, 1.66, pz(10.85), pz(10.90), MAT.bronze);
+      // Lower open walnut shelf with neatly folded white towel stacks!
+      addBox(piso0Group, px(13.38), px(13.86), 0.26, 0.30, pz(10.04), pz(11.74), MAT.walnut);
+      addBox(piso0Group, px(13.50), px(13.78), 0.30, 0.42, pz(10.22), pz(10.56), MAT.porcelain);
+      addBox(piso0Group, px(13.50), px(13.78), 0.30, 0.42, pz(10.64), pz(10.98), MAT.creamFabric);
+      // NORTH SHOWER: frameless clear glass partition + horizontal bronze bar + rain shower on west wall
+      addBox(piso0Group, px(13.38), px(14.68), 0.0, 2.15, pz(9.94), pz(9.98), MAT.glass, false, false);
+      addBox(piso0Group, px(13.85), px(14.62), 0.96, 0.99, pz(9.98), pz(10.03), MAT.bronze); // Towel bar on glass
+      addRainShowerSet(piso0Group, px(13.38), pz(9.48), Math.PI / 2, 1.30);
+      // EAST WALL: wall-hung toilet (south) + bidet (north) + arched FLUTED WALNUT SHELVING NICHE!
+      addWallHungToilet(piso0Group, px(15.40), pz(11.35), -Math.PI / 2, true);
+      addWallHungToilet(piso0Group, px(15.40), pz(10.55), -Math.PI / 2, false);
+      addBox(piso0Group, px(15.54), px(15.68), 0.95, 2.25, pz(10.35), pz(11.55), MAT.flutedWalnut);
+      for (const sy of [1.28, 1.64, 1.98]) addBox(piso0Group, px(15.46), px(15.66), sy, sy + 0.035, pz(10.38), pz(11.52), MAT.walnut);
+    }
+
+    // FULL 4-DOOR CORRIDOR CLOSET + LAUNDRY CHUTE CABINET (exact full run from diagonal wing to z = 12.00!)
+    addBuiltInCloset(piso0Group, px(15.86), px(16.48), pz(9.68), pz(11.98), 4, 1, 2.22);
+    // Laundry chute top recess marker at south end of corridor closet
+    addBox(piso0Group, px(15.96), px(16.38), 2.21, 2.25, pz(11.48), pz(11.88), MAT.anthracite, false, false);
+
+    // Living Room (matching plan: TV console on west wall, 3-seat sofa, NW armchair + round side table, coffee table, rug)
+    addBox(piso0Group, px(10.05), px(12.95), 0.0, 0.016, pz(14.05), pz(17.75), MAT.rug, false, true);
+    addBox(piso0Group, px(9.60), px(10.06), 0.12, 0.46, pz(14.60), pz(17.20), MAT.walnut);
+    addBox(piso0Group, px(9.58), px(9.63), 0.85, 1.72, pz(15.05), pz(16.75), MAT.tvScreen);
+    addBox(piso0Group, px(11.88), px(12.82), 0.08, 0.26, pz(14.55), pz(17.35), MAT.walnut);
+    for (let s = 0; s < 3; s++) {
+      const sz = pz(14.62 + s * 0.90);
+      addBox(piso0Group, px(11.86), px(12.60), 0.26, 0.45, sz, sz + 0.86, MAT.creamFabric);
+      addBox(piso0Group, px(12.52), px(12.82), 0.44, 0.82, sz, sz + 0.86, MAT.beigeFabric);
+    }
+    addBox(piso0Group, px(11.86), px(12.82), 0.26, 0.62, pz(14.55), pz(14.74), MAT.beigeFabric);
+    addBox(piso0Group, px(11.86), px(12.82), 0.26, 0.62, pz(17.16), pz(17.35), MAT.beigeFabric);
+    addBox(piso0Group, px(12.30), px(12.52), 0.45, 0.72, pz(14.80), pz(15.12), MAT.taupeThrow);
+    addBox(piso0Group, px(12.30), px(12.52), 0.45, 0.72, pz(16.78), pz(17.10), MAT.taupeThrow);
+    addBox(piso0Group, px(10.65), px(11.45), 0.28, 0.34, pz(15.20), pz(16.70), MAT.walnut);
+    addBox(piso0Group, px(10.75), px(11.35), 0.0, 0.28, pz(15.38), pz(16.52), MAT.walnutDark);
+    // NW lounge armchair + round side table (exact plan positions!)
+    addBox(piso0Group, px(10.55), px(11.35), 0.14, 0.42, pz(13.50), pz(14.20), MAT.creamFabric);
+    addBox(piso0Group, px(10.55), px(11.35), 0.42, 0.78, pz(13.50), pz(13.70), MAT.beigeFabric);
+    const stbl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.44, 18), MAT.walnut);
+    stbl.position.set(px(11.85), 0.22, pz(13.95)); stbl.castShadow = true; piso0Group.add(stbl);
+
+    // Dining Table with 8 chairs (3 per long side + 1 at head + 1 at foot — EXACTLY as drawn on plan!)
+    const dtx = px(14.65), dtz = pz(15.85);
+    addBox(piso0Group, dtx - 0.56, dtx + 0.56, 0.72, 0.77, dtz - 1.48, dtz + 1.48, MAT.walnut);
+    const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.72, 16), MAT.walnutDark);
+    leg1.position.set(dtx, 0.36, dtz - 0.85); leg1.castShadow = true; piso0Group.add(leg1);
+    const leg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.72, 16), MAT.walnutDark);
+    leg2.position.set(dtx, 0.36, dtz + 0.85); leg2.castShadow = true; piso0Group.add(leg2);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.14, 0.09, 18), MAT.porcelain);
+    bowl.position.set(dtx, 0.81, dtz); piso0Group.add(bowl);
+    function addDiningChair(cx, cz, backDirX, backDirZ) {
+      for (const lx of [-0.16, 0.16]) for (const lz of [-0.16, 0.16]) addBox(piso0Group, cx+lx-0.02, cx+lx+0.02, 0, 0.44, cz+lz-0.02, cz+lz+0.02, MAT.walnutDark);
+      addBox(piso0Group, cx - 0.21, cx + 0.21, 0.42, 0.48, cz - 0.21, cz + 0.21, MAT.beigeFabric);
+      if (backDirX !== 0) addBox(piso0Group, cx + backDirX * 0.15, cx + backDirX * 0.22, 0.48, 0.86, cz - 0.21, cz + 0.21, MAT.beigeFabric);
+      else addBox(piso0Group, cx - 0.21, cx + 0.21, 0.48, 0.86, cz + backDirZ * 0.15, cz + backDirZ * 0.22, MAT.beigeFabric);
+    }
+    for (let c = 0; c < 3; c++) {
+      const cz = dtz - 0.88 + c * 0.88;
+      addDiningChair(dtx - 0.78, cz, -1, 0);
+      addDiningChair(dtx + 0.78, cz, 1, 0);
+    }
+    addDiningChair(dtx, dtz - 1.72, 0, -1); // Head chair
+    addDiningChair(dtx, dtz + 1.72, 0, 1);  // Foot chair
+
+    // Kitchen — EXACT PLAN LAYOUT (ARCA + FRIG tall north wall, east hob counter + MICR/FORNO south tower, island w/ sink & dishwasher!)
+    addBox(piso0Group, px(16.75), px(19.58), 0.0, 2.28, pz(13.28), pz(13.94), MAT.walnut); // ARCA + FRIG + pantry tall wall
+    for (let sx = 17.45; sx <= 18.85; sx += 0.70) addBox(piso0Group, px(sx)-0.008, px(sx)+0.008, 0.04, 2.24, pz(13.94), pz(13.96), MAT.walnutDark);
+    // East counter with 4-burner induction hob
+    addBox(piso0Group, px(18.95), px(19.58), 0.0, 0.90, pz(13.94), pz(16.35), MAT.walnut);
+    addBox(piso0Group, px(18.93), px(19.58), 0.90, 0.94, pz(13.94), pz(16.35), MAT.marble);
+    addBox(piso0Group, px(19.04), px(19.48), 0.94, 0.956, pz(14.85), pz(15.65), MAT.tvScreen); // 4-burner hob
+    // South-east tall tower: MICR. + FORNO (exact position at south end beside staircase!)
+    addBox(piso0Group, px(18.93), px(19.58), 0.0, 2.28, pz(16.35), pz(17.16), MAT.walnut);
+    addBox(piso0Group, px(18.89), px(18.95), 0.80, 1.36, pz(16.44), pz(17.06), MAT.tvScreen); // Built-in oven facing west
+    addBox(piso0Group, px(18.89), px(18.95), 1.42, 1.82, pz(16.44), pz(17.06), MAT.tvScreen); // Built-in microwave facing west
+    addBox(piso0Group, px(18.86), px(18.90), 1.28, 1.31, pz(16.52), pz(16.98), MAT.bronze);
+    // Marble waterfall kitchen island (sink + dishwasher) + 3 bar stools
+    addBox(piso0Group, px(16.82), px(17.84), 0.0, 0.88, pz(14.78), pz(17.32), MAT.walnut);
+    addBox(piso0Group, px(16.75), px(17.90), 0.88, 0.94, pz(14.70), pz(17.40), MAT.marble);
+    addBox(piso0Group, px(16.75), px(17.90), 0.0, 0.90, pz(14.70), pz(14.76), MAT.marble);
+    addBox(piso0Group, px(16.75), px(17.90), 0.0, 0.90, pz(17.34), pz(17.40), MAT.marble);
+    addBox(piso0Group, px(17.10), px(17.58), 0.92, 0.955, pz(15.55), pz(16.25), MAT.anthracite);
+    addBox(piso0Group, px(17.60), px(17.64), 0.94, 1.24, pz(15.88), pz(15.92), MAT.bronze);
+    addBox(piso0Group, px(17.44), px(17.64), 1.22, 1.26, pz(15.88), pz(15.92), MAT.bronze);
+    for (let k = 0; k < 3; k++) {
+      const sz = pz(15.20 + k * 0.82);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 16), MAT.beigeFabric);
+      st.position.set(px(16.45), 0.66, sz); st.castShadow = true; piso0Group.add(st);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.12, 0.64, 12), MAT.anthracite);
+      leg.position.set(px(16.45), 0.32, sz); piso0Group.add(leg);
+    }
+
+    // Outdoor Alpendre luxury sofa, 2 chairs & coffee table
+    addBox(piso0Group, px(10.8), px(13.2), 0.08, 0.34, pz(19.7), pz(20.6), MAT.walnut);
+    addBox(piso0Group, px(10.86), px(13.14), 0.34, 0.48, pz(19.75), pz(20.55), MAT.creamFabric);
+    addBox(piso0Group, px(10.86), px(13.14), 0.48, 0.76, pz(20.38), pz(20.58), MAT.beigeFabric);
+    addBox(piso0Group, px(13.7), px(14.9), 0.0, 0.32, pz(19.8), pz(20.6), MAT.walnut);
+    addBox(piso0Group, px(15.5), px(16.4), 0.10, 0.42, pz(19.8), pz(20.6), MAT.creamFabric);
+
+    // --- BATHROOM 2: I.S. GERAL DO HALL (8.40 m² — matches Render 2! Black marble vanity, walnut wall & smoked glass!) ---
+    {
+      // Calacatta veined marble walls inside north walk-in shower + warm taupe wall behind black vanity + RICH WALNUT wall behind toilet!
+      addBox(piso0Group, px(22.18), px(22.22), 0.0, 2.36, pz(12.40), pz(13.70), MAT.calacatta, false, true);
+      addBox(piso0Group, px(24.88), px(24.92), 0.0, 2.36, pz(13.65), pz(16.35), MAT.taupeWall, false, true);
+      addBox(piso0Group, px(23.35), px(24.90), 0.0, 2.36, pz(16.34), pz(16.40), MAT.walnut, false, true); // Full walnut accent wall behind toilet!
+      // SMOKED-BRONZE FRAMELESS GLASS shower partition across north end + bronze rain shower on west wall!
+      addBox(piso0Group, px(23.15), px(24.90), 0.0, 2.25, pz(14.15), pz(14.19), MAT.smokedGlass, false, false);
+      addRainShowerSet(piso0Group, px(24.88), pz(13.85), -Math.PI / 2, 1.75, true);
+      // MONOLITHIC BLACK MARBLE VANITY CUBE (Nero Marquina) on east wall + bronze tap + bronze towel rail + towel!
+      addBox(piso0Group, px(24.30), px(24.88), 0.0, 0.86, pz(14.42), pz(15.24), MAT.blackMarble);
+      addBox(piso0Group, px(24.38), px(24.78), 0.84, 0.87, pz(14.52), pz(15.14), MAT.anthracite); // Integrated black basin
+      addBox(piso0Group, px(24.70), px(24.88), 0.96, 0.99, pz(14.81), pz(14.85), MAT.bronze);     // Wall-mounted bronze tap
+      addBox(piso0Group, px(24.28), px(24.32), 0.64, 0.66, pz(14.52), pz(15.05), MAT.bronze);     // Side towel rail
+      addBox(piso0Group, px(24.25), px(24.30), 0.36, 0.65, pz(14.64), pz(14.92), MAT.beigeFabric); // Hanging towel
+      // Tall pill-shaped / arched bronze-framed mirror above black marble vanity
+      addBox(piso0Group, px(24.86), px(24.89), 1.18, 2.12, pz(14.54), pz(15.12), MAT.bronze, false, false);
+      addBox(piso0Group, px(24.84), px(24.87), 1.21, 2.09, pz(14.57), pz(15.09), MAT.mirror, false, false);
+      // Floating walnut bench/shelf under the narrow east window + small greenery vase + double-globe pendant!
+      addBox(piso0Group, px(24.48), px(24.88), 0.46, 0.52, pz(15.32), pz(16.28), MAT.walnut);
+      const glb1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), MAT.warmGlow);
+      glb1.position.set(px(24.66), 1.62, pz(15.72)); piso0Group.add(glb1);
+      const glb2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), MAT.warmGlow);
+      glb2.position.set(px(24.66), 1.24, pz(15.72)); piso0Group.add(glb2);
+      // SOUTH WALNUT WALL: wall-hung white toilet + brushed bronze flush plate + framed abstract painting!
+      addWallHungToilet(piso0Group, px(24.02), pz(16.10), Math.PI, true);
+      addBox(piso0Group, px(23.62), px(24.42), 1.32, 2.12, pz(16.30), pz(16.34), MAT.bronze, false, false);
+      addBox(piso0Group, px(23.66), px(24.38), 1.36, 2.08, pz(16.28), pz(16.31), MAT.artCanvas, false, false);
+    }
+
+    // --- BATHROOM 3: I.S. GERAL PARTILHADA (6.10 m² — matches Render 1! White marble walls, round bronze mirrors, fluted shower niche!) ---
+    {
+      // Calacatta veined marble wall cladding on north & east walls
+      addBox(wingGroup, 5.02, 7.13, 0.0, 2.36, 0.25, 0.29, MAT.calacatta, false, true);
+      addBox(wingGroup, 7.10, 7.14, 0.0, 2.36, 0.28, 3.95, MAT.calacatta, false, true);
+      // EAST WALL: Long floating white marble counter + lower dark fluted walnut cabinet + open towel shelf gap!
+      addBox(wingGroup, 6.56, 7.10, 0.74, 0.88, 1.45, 3.72, MAT.calacatta);
+      addBox(wingGroup, 6.60, 7.10, 0.34, 0.62, 1.48, 3.70, MAT.flutedWalnut);
+      // Folded white towels tucked into the floating open shelf gap (y = 0.62..0.74)
+      addBox(wingGroup, 6.64, 6.96, 0.62, 0.72, 1.65, 1.98, MAT.porcelain);
+      addBox(wingGroup, 6.64, 6.96, 0.62, 0.72, 2.06, 2.38, MAT.creamFabric);
+      // Double rectangular sand/beige vessel sinks (exact plan positions!) + bronze wall taps + ROUND bronze-framed mirrors!
+      for (const sz of [2.10, 3.12]) {
+        addBox(wingGroup, 6.62, 6.98, 0.88, 1.02, sz - 0.28, sz + 0.28, MAT.beigeFabric);
+        addBox(wingGroup, 6.66, 6.94, 0.96, 1.03, sz - 0.24, sz + 0.24, MAT.porcelain);
+        addBox(wingGroup, 6.90, 7.10, 1.12, 1.15, sz - 0.02, sz + 0.02, MAT.bronze);
+        const rm = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 28), MAT.bronze);
+        rm.rotation.z = Math.PI / 2; rm.position.set(7.09, 1.62, sz); wingGroup.add(rm);
+        const rg = new THREE.Mesh(new THREE.CylinderGeometry(0.355, 0.355, 0.035, 28), MAT.mirror);
+        rg.rotation.z = Math.PI / 2; rg.position.set(7.07, 1.62, sz); wingGroup.add(rg);
+      }
+      // Signature bronze hoop & white globe pendant lamp hanging near south end of vanity!
+      const glb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), MAT.warmGlow);
+      glb.position.set(6.82, 1.48, 3.55); wingGroup.add(glb);
+      // NORTH WALK-IN SHOWER: frameless clear glass screen + horizontal bronze bar + rain shower + vertical fluted shower niche!
+      addBox(wingGroup, 5.85, 7.10, 0.0, 2.18, 1.25, 1.29, MAT.glass, false, false);
+      addBox(wingGroup, 6.10, 6.95, 0.96, 0.99, 1.29, 1.34, MAT.bronze);
+      addRainShowerSet(wingGroup, 7.08, 0.78, -Math.PI / 2, 1.25);
+      // Vertical fluted recessed shower niche in NE corner with 2 shelves
+      addBox(wingGroup, 6.82, 7.10, 0.35, 2.15, 0.28, 0.42, MAT.concreteExt);
+      for (const ny of [1.05, 1.48]) addBox(wingGroup, 6.84, 7.08, ny, ny + 0.03, 0.29, 0.44, MAT.calacatta);
+      // WEST WALL: wall-hung white toilet positioned cleanly north of the new en-suite door from Left Bedroom!
+      addWallHungToilet(wingGroup, 5.26, 2.08, Math.PI / 2, true);
+    }
+
+    // Diagonal NE Wing — Built-in wardrobes (Bed 1 wardrobe leaves clear passage to en-suite door; Bed 2 full 5-door wardrobe) + luxury beds!
+    addLuxuryBed(wingGroup, 2.55, 1.55, 1.58, 1.98, 0);
+    addBuiltInCloset(wingGroup, 4.28, 4.86, 0.32, 2.85, 3, -1, 2.22);
+    addBuiltInCloset(wingGroup, 7.30, 7.88, 0.32, 3.85, 5, 1, 2.22);
+    addLuxuryBed(wingGroup, 10.35, 1.55, 1.58, 1.98, 0);
+
+    // =========================================================================
+    // 9. ORGANIC MULTI-CLUSTER OLIVE & BIRCH TREES + ORNAMENTAL GRASSES
+    // =========================================================================
+    function addOrganicTree(parent, x, z, height = 3.8, birch = false, baseY = -0.06) {
+      const g = new THREE.Group();
+      g.position.set(px(x), baseY, pz(z));
+      const tMat = birch ? MAT.birchTrunk : MAT.trunk;
+      const fMat1 = birch ? MAT.foliageBirch : MAT.foliageOlive;
+      const fMat2 = birch ? MAT.foliageOlive : MAT.foliageDark;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.11, height * 0.48, 8), tMat);
+      trunk.position.y = height * 0.24; trunk.castShadow = true; g.add(trunk);
+      for (const [bx, by, bz, rx, rz] of [[0.28,0.42,0.20,0.35,-0.25],[-0.25,0.45,-0.18,-0.32,0.28],[0.10,0.48,-0.26,0.12,0.38]]) {
+        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.048, height * 0.28, 6), tMat);
+        br.position.set(bx * height * 0.22, by * height, bz * height * 0.22);
+        br.rotation.set(rx, 0, rz); br.castShadow = true; g.add(br);
+      }
+      for (const [ox, oy, oz, r, alt] of [
+        [0,0.66,0,0.26,0],[0.24,0.60,0.18,0.20,1],[-0.24,0.62,-0.16,0.21,0],[0.14,0.78,-0.15,0.18,1],
+        [-0.16,0.56,0.22,0.19,1],[0.28,0.70,-0.08,0.16,0],[-0.28,0.68,0.10,0.17,1],[0.05,0.84,0.10,0.15,0],
+        [-0.08,0.74,-0.24,0.16,1],[0.18,0.54,-0.20,0.15,0],[-0.12,0.80,0.18,0.14,1]
+      ]) {
+        const c = new THREE.Mesh(new THREE.IcosahedronGeometry(r * height, 1), alt ? fMat1 : fMat2);
+        c.position.set(ox * height, oy * height, oz * height);
+        c.scale.set(1.12, 0.76, 1.08); c.castShadow = true; c.receiveShadow = true; g.add(c);
+      }
+      parent.add(g);
+    }
+
+    function addOrnamentalGrass(parent, x, z, y = 0.0, scale = 1.0) {
+      const g = new THREE.Group();
+      g.position.set(px(x), y, pz(z));
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.08 * scale, 0.55 * scale, 5), i % 2 ? MAT.foliageBirch : MAT.foliageOlive);
+        blade.position.set(Math.cos(a) * 0.12 * scale, 0.22 * scale, Math.sin(a) * 0.12 * scale);
+        blade.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45);
+        blade.castShadow = true; g.add(blade);
+      }
+      parent.add(g);
+    }
+
+    addOrganicTree(siteGroup, 5.8, 7.6, 3.6, false);
+    addOrganicTree(siteGroup, 8.2, 7.2, 3.4, false);
+    addOrganicTree(siteGroup, 10.6, 6.8, 3.9, false);
+    addOrganicTree(siteGroup, 12.9, 6.5, 3.5, false);
+
+    addOrganicTree(piso0SiteCoverGroup, 28.4, 12.4, 3.8, false);
+    addOrganicTree(piso0SiteCoverGroup, 31.2, 14.0, 4.2, true);
+    addOrganicTree(piso0SiteCoverGroup, 34.0, 15.6, 3.7, false);
+    addOrganicTree(piso0SiteCoverGroup, 36.2, 17.0, 3.6, true);
+
+    addOrganicTree(piso0Group, 20.1, 19.65, 2.25, false, 0.24);
+    addOrganicTree(piso0Group, 22.1, 19.65, 2.10, false, 0.24);
+    addOrganicTree(piso0Group, 24.0, 19.65, 2.35, false, 0.24);
+
+    for (let lz = 18.85; lz <= 21.35; lz += 0.52) addOrnamentalGrass(piso0Group, 9.63, lz, 0.22, 0.95);
+    for (let gx = 10.6; gx <= 18.4; gx += 0.95) addOrnamentalGrass(piso0SiteCoverGroup, gx, 22.42, -0.06, 1.05);
+    for (const [gx, gz] of [[32.1, 21.35], [33.3, 20.75], [34.5, 20.05], [35.7, 19.30], [36.8, 18.50]]) {
+      addOrnamentalGrass(piso0SiteCoverGroup, gx, gz, -0.06, 1.12);
+    }
+
+    // =========================================================================
+    // 10. PISO -1 — BASEMENT CUTAWAY (COMPLETE DOORS, CLOSETS, GARAGE & LAUNDRY)
+    // =========================================================================
+    const B_H = 2.40;
+    // Nearly-flat gentle-slope west driveway exit (matches real survey: garage -2.85 m -> street -2.42 m, only ~4% gentle slope!)
+    {
+      const rampStartZ = 23.38, rampEndZ = 18.75, rampLen = rampStartZ - rampEndZ;
+      const yStreetWest = streetY(6.40); // ~-2.42 m (almost flat with garage floor -2.85 m!)
+      const yBot = BASE_Y;
+      const slopeLen = Math.hypot(rampLen, yStreetWest - yBot);
+      const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(5.52, 0.24, slopeLen + 0.15), MAT.terraceTile);
+      rampMesh.position.set(px(6.42), (yStreetWest + yBot) / 2 - 0.12, pz((rampStartZ + rampEndZ) / 2));
+      rampMesh.rotation.x = Math.atan2(yStreetWest - yBot, rampLen);
+      rampMesh.receiveShadow = true; siteGroup.add(rampMesh);
+      // Level concrete turning court right in front of the double garage gate
+      addBox(siteGroup, px(3.68), px(11.60), BASE_Y - 0.25, BASE_Y, pz(10.0), pz(18.85), MAT.concreteSmooth, false, true);
+      // Board-formed concrete retaining walls flanking the driveway court
+      addWall(siteGroup, px(3.68), pz(10.0), px(3.68), pz(23.30), 0.25, 2.85, BASE_Y, MAT.concreteExt);
+      addWall(siteGroup, px(9.15), pz(21.65), px(9.15), pz(23.30), 0.25, 2.85, BASE_Y, MAT.concreteExt);
+      addWall(siteGroup, px(3.68), pz(10.0), px(14.95), pz(10.0), 0.25, 2.85, BASE_Y, MAT.concreteExt);
+    }
+
+    // Basement terrain cutaway surround — carved cleanly around West Ramp + Garage + Laundry + Tech + NEW ARRUMOS under Alpendre!
+    const bTerrainPts = [
+      [px(9.15), pz(23.56)], [px(13.09), pz(23.72)], [px(16.73), pz(23.86)],
+      [px(20.54), pz(24.02)], [px(24.17), pz(23.91)], [px(27.73), pz(23.62)],
+      [px(31.16), pz(22.81)], [px(34.43), pz(21.27)], [px(37.56), pz(19.33)],
+      [px(38.50), pz(18.39)], [px(38.45), pz(15.60)], [px(14.96), pz(4.96)],
+      [px(3.50), pz(6.86)], [px(3.50), pz(9.95)], [px(14.85), pz(9.95)],
+      [px(14.85), pz(9.42)], [px(20.92), pz(9.42)], [px(20.92), pz(18.85)],
+      [px(19.18), pz(18.85)], [px(19.18), pz(21.75)], [px(9.15), pz(21.75)]
+    ];
+    basementGroup.add(makePolygonSlab(bTerrainPts, -0.45, -0.06, MAT.lawn, true, false));
+    basementGroup.add(makePolygonSlab(bTerrainPts, -3.00, -0.45, MAT.soil, true, false));
+
+    // Compact ornamental grasses strip along south street wall in front of Arrumos
+    for (let gx = 10.6; gx <= 18.4; gx += 1.25) addOrnamentalGrass(basementGroup, gx, 22.55, -0.06, 0.95);
+
+    // Garage exact CAD footprint (38.30 m²: x = 11.55..18.05, z = 12.50..18.75) + NEW ARRUMOS under Alpendre (x = 9.25..19.05, z = 18.75..21.65)!
+    addBox(basementGroup, px(9.08), px(20.85), BASE_Y - 0.25, BASE_Y, pz(9.46), pz(18.84), MAT.basementFloor, false, true);
+    addBox(basementGroup, px(9.15), px(19.12), BASE_Y - 0.25, BASE_Y, pz(18.75), pz(21.72), MAT.basementFloor, false, true); // Arrumos floor slab!
+
+    // South wall of Garage & Technical Room — WITH HINGED DOOR INTO ARRUMOS!
+    addWallOpening(basementGroup, px(9.15), pz(18.75), px(20.80), pz(18.75), EXT_T, B_H, BASE_Y, MAT.concreteExt, [
+      { start: 3.15, end: 4.15, sill: 0, head: 2.12, door: 'hinged', swing: -0.68 } // Door Garage -> Arrumos!
+    ]);
+    // Exterior retaining walls of NEW ARRUMOS (exact same footprint as Alpendre/Varanda above: x = 9.25..19.05, z = 18.75..21.65!)
+    addWall(basementGroup, px(9.25), pz(18.75), px(9.25), pz(21.65), EXT_T, B_H, BASE_Y, MAT.concreteExt);  // Arrumos West
+    addWall(basementGroup, px(9.25), pz(21.65), px(19.05), pz(21.65), EXT_T, B_H, BASE_Y, MAT.concreteExt); // Arrumos South
+    addWall(basementGroup, px(19.05), pz(18.75), px(19.05), pz(21.65), EXT_T, B_H, BASE_Y, MAT.concreteExt); // Arrumos East
+
+    // Organized storage furniture inside Arrumos (modular metal/walnut shelving racks, storage boxes & tall storage cabinets!)
+    for (let sx = 9.75; sx <= 16.25; sx += 1.65) {
+      addBox(basementGroup, px(sx), px(sx + 1.45), BASE_Y, BASE_Y + 0.08, pz(20.92), pz(21.48), MAT.anthracite);
+      addBox(basementGroup, px(sx), px(sx + 1.45), BASE_Y + 0.72, BASE_Y + 0.78, pz(20.92), pz(21.48), MAT.walnut);
+      addBox(basementGroup, px(sx), px(sx + 1.45), BASE_Y + 1.38, BASE_Y + 1.44, pz(20.92), pz(21.48), MAT.walnut);
+      addBox(basementGroup, px(sx), px(sx + 1.45), BASE_Y + 1.98, BASE_Y + 2.04, pz(20.92), pz(21.48), MAT.walnut);
+      // Vertical rack posts
+      for (const ox of [0.02, 1.43]) for (const oz of [20.94, 21.46]) {
+        addBox(basementGroup, px(sx + ox - 0.025), px(sx + ox + 0.025), BASE_Y, BASE_Y + 2.04, pz(oz - 0.025), pz(oz + 0.025), MAT.anthracite);
+      }
+      // Storage crates on shelves
+      addBox(basementGroup, px(sx + 0.14), px(sx + 0.62), BASE_Y + 0.78, BASE_Y + 1.12, pz(20.98), pz(21.42), MAT.beigeFabric);
+      addBox(basementGroup, px(sx + 0.74), px(sx + 1.30), BASE_Y + 0.78, BASE_Y + 1.18, pz(20.98), pz(21.42), MAT.basket);
+      addBox(basementGroup, px(sx + 0.25), px(sx + 0.95), BASE_Y + 1.44, BASE_Y + 1.78, pz(20.98), pz(21.42), MAT.creamFabric);
+    }
+    // Tall enclosed storage cabinets along the east wall of Arrumos
+    addBox(basementGroup, px(18.25), px(18.88), BASE_Y, BASE_Y + 2.12, pz(19.05), pz(21.45), MAT.walnut);
+    addBox(basementGroup, px(9.45), px(10.05), BASE_Y, BASE_Y + 2.12, pz(19.05), pz(20.75), MAT.walnut);
+
+    // East & North exterior walls of Basement
+    addWall(basementGroup, px(20.80), pz(9.50), px(20.80), pz(18.75), EXT_T, B_H, BASE_Y, MAT.concreteExt);
+    addWall(basementGroup, px(14.95), pz(9.50), px(20.80), pz(9.50), EXT_T, B_H, BASE_Y, MAT.concreteExt); // Empty north wall!
+    // Double-car garage SECTIONAL GATE (portão seccionado em antracite com painéis horizontais e faixa superior translúcida!)
+    addWall(basementGroup, px(11.55), pz(12.50), px(11.55), pz(13.05), EXT_T, B_H, BASE_Y, MAT.concreteExt);
+    addWall(basementGroup, px(11.55), pz(18.20), px(11.55), pz(18.75), EXT_T, B_H, BASE_Y, MAT.concreteExt);
+    addBox(basementGroup, px(11.46), px(11.64), BASE_Y + 2.18, BASE_Y + B_H, pz(13.00), pz(18.25), MAT.anthracite); // Top gate header
+    // Side vertical tracks / jambs
+    addBox(basementGroup, px(11.48), px(11.62), BASE_Y, BASE_Y + 2.20, pz(13.02), pz(13.12), MAT.anthracite);
+    addBox(basementGroup, px(11.48), px(11.62), BASE_Y, BASE_Y + 2.20, pz(18.13), pz(18.23), MAT.anthracite);
+    // 5 horizontal sectional gate panels (dark anthracite insulated panels with crisp horizontal grooves + top frosted vision strip)
+    for (let p = 0; p < 5; p++) {
+      const py0 = BASE_Y + p * 0.435 + 0.015;
+      const py1 = py0 + 0.415;
+      addBox(basementGroup, px(11.50), px(11.59), py0, py1, pz(13.12), pz(18.13), MAT.anthracite);
+      // Subtle metallic horizontal reveal trim between sectional panels
+      addBox(basementGroup, px(11.485), px(11.605), py1, py1 + 0.016, pz(13.12), pz(18.13), MAT.concreteSmooth, false, false);
+    }
+    // Slim frosted architectural vision windows along the top gate panel
+    for (let vz = 13.55; vz <= 17.55; vz += 1.00) {
+      addBox(basementGroup, px(11.48), px(11.61), BASE_Y + 1.84, BASE_Y + 2.04, pz(vz), pz(vz + 0.65), MAT.frostedGlass, false, false);
+    }
+    // Laundry west wall — glazed sliding door/window opening onto small recessed patio!
+    addWallOpening(basementGroup, px(14.95), pz(9.50), px(14.95), pz(12.50), EXT_T, B_H, BASE_Y, MAT.concreteExt, [
+      { start: 0.35, end: 2.55, sill: 0.08, head: 2.20, glazed: true, panels: 2 }
+    ]);
+    // Garage <-> Laundry wall + SLIDING POCKET DOOR into laundry from corridor + SOLID WALL separating laundry machines from the staircase!
+    addWall(basementGroup, px(11.55), pz(12.50), px(18.10), pz(12.50), 0.18, B_H, BASE_Y, MAT.concreteExt);
+    addWallOpening(basementGroup, px(18.10), pz(12.50), px(19.65), pz(12.50), 0.16, B_H, BASE_Y, MAT.concreteExt, [
+      { start: 0.14, end: 1.40, sill: 0, head: 2.15, door: 'pocket', openFrac: 0.58 } // Corridor -> Laundry sliding door!
+    ]);
+    addWall(basementGroup, px(19.65), pz(12.50), px(20.80), pz(12.50), 0.18, B_H, BASE_Y, MAT.concreteExt); // Solid wall between laundry machines & staircase!
+    // Garage <-> Corridor & Technical Room wall WITH BOTH HINGED DOORS (matching exact plan swings!)
+    addWallOpening(basementGroup, px(18.10), pz(12.50), px(18.10), pz(18.75), 0.16, B_H, BASE_Y, MAT.concreteExt, [
+      { start: 0.45, end: 1.40, sill: 0, head: 2.12, door: 'hinged', swing: 0.65 },  // Garage -> Corridor door
+      { start: 4.95, end: 5.85, sill: 0, head: 2.12, door: 'hinged', swing: -0.65 }  // Garage -> Technical Room door (exact south position!)
+    ]);
+    addWall(basementGroup, px(18.10), pz(14.85), px(19.65), pz(14.85), 0.14, B_H, BASE_Y, MAT.concreteExt);
+    // Built-in 3-door storage closet on south wall of basement corridor (exact detail from Piso -1 plan!)
+    addBox(basementGroup, px(18.22), px(19.58), BASE_Y, BASE_Y + 2.10, pz(14.22), pz(14.78), MAT.walnut);
+    addWall(basementGroup, px(19.65), pz(13.20), px(19.65), pz(17.15), 0.12, B_H, BASE_Y, MAT.concreteExt);
+
+    function addModernSedan(parent, cx, cz, bodyMat) {
+      const g = new THREE.Group();
+      g.position.set(px(cx), BASE_Y, pz(cz));
+      addBox(g, -2.55, 2.55, 0.005, 0.015, -1.22, -1.16, MAT.whiteWall, false, true);
+      addBox(g, -2.55, 2.55, 0.005, 0.015, 1.16, 1.22, MAT.whiteWall, false, true);
+      addBox(g, -2.18, 2.18, 0.24, 0.72, -0.88, 0.88, bodyMat);
+      addBox(g, -1.95, 1.85, 0.72, 0.82, -0.82, 0.82, bodyMat);
+      addBox(g, -1.05, 0.85, 0.82, 1.28, -0.72, 0.72, MAT.carGlass);
+      addBox(g, -0.85, 0.65, 1.25, 1.32, -0.66, 0.66, bodyMat);
+      addBox(g, 2.16, 2.20, 0.48, 0.60, -0.78, -0.45, MAT.headlight, false, false);
+      addBox(g, 2.16, 2.20, 0.48, 0.60, 0.45, 0.78, MAT.headlight, false, false);
+      addBox(g, -2.20, -2.16, 0.50, 0.60, -0.78, 0.78, MAT.taillight, false, false);
+      for (const wx of [-1.34, 1.34]) for (const wz of [-0.90, 0.90]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 18), MAT.tire);
+        w.rotation.x = Math.PI / 2; w.position.set(wx, 0.32, wz); w.castShadow = true; g.add(w);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.23, 14), MAT.chrome);
+        rim.rotation.x = Math.PI / 2; rim.position.set(wx, 0.32, wz); g.add(rim);
+      }
+      parent.add(g);
+    }
+    addModernSedan(basementGroup, 14.85, 14.35, MAT.carSilver);
+    addModernSedan(basementGroup, 14.85, 16.95, MAT.carGraphite);
+
+    // Laundry Room (16.35 m²) — empty north wall, east-wall washer/dryer + walnut cabinet & sink + SW laundry chute!
+    addBox(basementGroup, px(19.95), px(20.62), BASE_Y, BASE_Y + 0.88, pz(9.72), pz(12.35), MAT.walnut);
+    addBox(basementGroup, px(19.92), px(20.64), BASE_Y + 0.88, BASE_Y + 0.93, pz(9.70), pz(12.37), MAT.marble);
+    addBox(basementGroup, px(20.08), px(20.52), BASE_Y + 0.90, BASE_Y + 0.95, pz(9.95), pz(10.50), MAT.anthracite);
+    addBox(basementGroup, px(20.52), px(20.56), BASE_Y + 0.94, BASE_Y + 1.22, pz(10.20), pz(10.24), MAT.bronze);
+    addBox(basementGroup, px(20.60), px(20.64), BASE_Y + 1.40, BASE_Y + 1.44, pz(9.80), pz(12.25), MAT.warmGlow, false, false);
+    for (const wz of [11.35, 12.02]) {
+      addBox(basementGroup, px(19.96), px(20.58), BASE_Y + 0.02, BASE_Y + 0.85, pz(wz - 0.30), pz(wz + 0.30), MAT.appliance);
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.04, 20), MAT.anthracite);
+      drum.rotation.z = Math.PI / 2; drum.position.set(px(19.95), BASE_Y + 0.44, pz(wz)); basementGroup.add(drum);
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 16), MAT.carGlass);
+      glass.rotation.z = Math.PI / 2; glass.position.set(px(19.94), BASE_Y + 0.44, pz(wz)); basementGroup.add(glass);
+    }
+    // Tall 4-door walnut laundry-chute collector wall in SW corner against garage wall + basket + chute collar
+    addBox(basementGroup, px(15.15), px(17.95), BASE_Y, BASE_Y + 2.15, pz(11.82), pz(12.40), MAT.walnut);
+    const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.50, 18), MAT.basket);
+    basket.position.set(px(15.85), BASE_Y + 0.25, pz(11.60)); basket.castShadow = true; basementGroup.add(basket);
+    const chuteRing = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.09, 22), MAT.chrome);
+    chuteRing.position.set(px(15.85), BASE_Y + 2.18, pz(12.12)); basementGroup.add(chuteRing);
+    const chuteHole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.10, 20), MAT.anthracite);
+    chuteHole.position.set(px(15.85), BASE_Y + 2.19, pz(12.12)); basementGroup.add(chuteHole);
+
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.65, 20), MAT.appliance);
+    tank.position.set(px(20.10), BASE_Y + 0.825, pz(17.95)); tank.castShadow = true; basementGroup.add(tank);
+    addBox(basementGroup, px(18.25), px(18.55), BASE_Y + 0.90, BASE_Y + 1.85, pz(15.65), pz(16.40), MAT.appliance);
+    addBox(basementGroup, px(18.25), px(18.55), BASE_Y + 0.90, BASE_Y + 1.85, pz(16.65), pz(17.30), MAT.appliance);
+    addBox(basementGroup, px(19.65), px(19.70), BASE_Y + 0.20, BASE_Y + 2.05, pz(17.75), pz(17.80), MAT.bronze);
+
+    // =========================================================================
+    // 10B. INTERACTIVE CLICK-TO-IDENTIFY ROOMS (RAYCASTER + 3D FLOATING PIN!)
+    // =========================================================================
+    const roomHitMeshes = [];
+    const highlightMat = new THREE.MeshBasicMaterial({
+      color: 0xc2935b, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide
+    });
+    const hoverMat = new THREE.MeshBasicMaterial({
+      color: 0xc2935b, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide
+    });
+    const invisibleHitMat = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+
+    function addClickableRoom(parent, floorKey, name, area, desc, polyXZ, yPos, pinY = 1.65, localXf = null, hitHeight = 1.6) {
+      const worldPts = localXf ? polyXZ.map(([u, v]) => { const w = localXf(u, v); return [w[0], w[1]]; }) : polyXZ;
+      const shape = new THREE.Shape();
+      worldPts.forEach(([x, z], i) => i === 0 ? shape.moveTo(x, -z) : shape.lineTo(x, -z));
+      shape.closePath();
+
+      // Extruded invisible hit volume so clicking cars, beds, shelves or floors ALWAYS selects the room reliably!
+      const hitGeo = new THREE.ExtrudeGeometry(shape, { depth: hitHeight, bevelEnabled: false });
+      hitGeo.rotateX(-Math.PI / 2);
+      const hit = new THREE.Mesh(hitGeo, invisibleHitMat);
+      hit.position.y = yPos + 0.01;
+
+      const flatGeo = new THREE.ShapeGeometry(shape);
+      flatGeo.rotateX(-Math.PI / 2);
+
+      let sx = 0, sz = 0;
+      for (const [x, z] of worldPts) { sx += x; sz += z; }
+      const pinPos = new THREE.Vector3(sx / worldPts.length, yPos + pinY, sz / worldPts.length);
+
+      const hl = new THREE.Mesh(flatGeo, highlightMat);
+      hl.position.y = yPos + 0.03;
+      hl.visible = false;
+      parent.add(hl);
+
+      hit.userData = { floorKey, name, area, desc, pinPos, hlMesh: hl };
+      parent.add(hit);
+      roomHitMeshes.push(hit);
+    }
+
+    const wingXf2D = (u, v) => {
+      const ca = Math.cos(wingAngle), sa = Math.sin(wingAngle);
+      return [px(14.96) + u * ca - v * sa, pz(4.96) + u * sa + v * ca];
+    };
+    const rectPoly = (x1, x2, z1, z2) => [[px(x1), pz(z1)], [px(x2), pz(z1)], [px(x2), pz(z2)], [px(x1), pz(z2)]];
+
+    // Piso 0 Clickable Spaces (exact areas from PLANTA do Piso 0!)
+    addClickableRoom(piso0Group, 'p0', 'Master Suite — Zona de dormir', '16,70 m²',
+      'Master Suite total: 36,05 m² • Cama de casal, roupeiro de 4 portas e envidraçado sul.',
+      [[px(6.15),pz(10.0)],[px(10.75),pz(10.0)],[px(10.75),pz(13.15)],[px(9.45),pz(13.15)],[px(9.45),pz(14.30)],[px(6.15),pz(14.30)]], 0.01);
+    addClickableRoom(piso0Group, 'p0', 'Walk-in closet', '6,65 m²',
+      'Closet da Master Suite com roupeiros bilaterais abertos, LEDs quentes e porta de correr.',
+      rectPoly(10.88, 13.22, 9.05, 11.90), 0.01);
+    addClickableRoom(piso0Group, 'p0', 'I.S. privada (Master Suite)', '6,05 m²',
+      'Lavatório duplo em mármore, duche walk-in com janela fixa em vidro fosco, sanita e bidé.',
+      rectPoly(13.34, 15.70, 9.05, 11.90), 0.01);
+    addClickableRoom(piso0Group, 'p0', 'Zona de estar', '15,30 m²',
+      'Sala ampla voltada a sul com sofá de 3 lugares, poltrona, móvel TV e abertura total para o alpendre.',
+      rectPoly(9.55, 13.05, 13.25, 18.42), 0.01);
+    addClickableRoom(piso0Group, 'p0', 'Zona de refeições', '20,40 m²',
+      'Mesa de jantar em nogueira para 8 lugares (3+3+1+1) em open-space entre a sala e a cozinha.',
+      rectPoly(13.05, 16.30, 13.25, 18.42), 0.01);
+    addClickableRoom(piso0Group, 'p0', 'Cozinha', '15,30 m²',
+      'Ilha em mármore com lava-louça e máq. lavar louça, arca + frigorífico, placa e torre forno/micro-ondas.',
+      rectPoly(16.30, 19.62, 13.25, 18.42), 0.01);
+    addClickableRoom(piso0Group, 'p0', 'Escada (Piso 0 ↔ Cave)', '16 degraus',
+      'Escada reta em carvalho com espelhos escuros, focos LED, guarda em vidro e corrimão contínuo.',
+      rectPoly(19.70, 20.88, 13.20, 17.16), 0.02, 1.35);
+    addClickableRoom(piso0Group, 'p0', 'Circulação', '14,20 m²',
+      'Corredor central de ligação às divisões com roupeiro de 4 portas e depósito "laundry chute".',
+      [[px(15.80),pz(9.60)],[px(22.05),pz(12.30)],[px(22.05),pz(16.20)],[px(20.95),pz(16.20)],[px(20.95),pz(13.15)],[px(15.80),pz(13.15)]], 0.01);
+    addClickableRoom(piso0Group, 'p0', 'Hall de entrada', '9,35 m²',
+      'Entrada principal a nascente e portas duplas envidraçadas para o canteiro sul de oliveiras.',
+      [[px(20.95),pz(16.20)],[px(25.00),pz(16.55)],[px(25.00),pz(18.45)],[px(19.70),pz(18.45)],[px(19.70),pz(17.18)],[px(20.95),pz(17.18)]], 0.01);
+    addClickableRoom(piso0Group, 'p0', 'I.S. geral (Hall)', '8,40 m²',
+      'Casa de banho social com parede curva emblemática, porta de correr poente e duche walk-in amplo.',
+      [[px(22.18),pz(12.35)],[px(24.98),pz(13.65)],[px(24.98),pz(16.45)],[px(23.55),pz(16.45)],[px(22.45),pz(15.95)],[px(22.18),pz(14.95)]], 0.02);
+    addClickableRoom(piso0Group, 'p0', 'Suíte (Quarto Noroeste)', '15,05 m²',
+      'Suíte da ala diagonal • Envidraçado vertical poente, roupeiro embutido e acesso direto à I.S. privativa (6,10 m²).',
+      [[px(15.05),pz(5.12)], wingXf2D(4.88, 0.22), wingXf2D(4.88, 4.00), [px(15.05),pz(8.85)]], 0.01);
+    addClickableRoom(piso0Group, 'p0', 'I.S. da Suíte (Quarto Noroeste)', '6,10 m²',
+      'Casa de banho privativa da suíte (acesso direto pelo quarto, sem porta para o corredor), lavatório duplo em mármore, nicho de duche e sanita.',
+      [[5.02, 0.22], [7.12, 0.22], [7.12, 4.00], [5.02, 4.00]], 0.02, 1.65, wingXf2D);
+    addClickableRoom(piso0Group, 'p0', 'Quarto de dormir (Nordeste)', '14,85 m²',
+      'Ala diagonal nordeste • Roupeiro de 5 portas e envidraçado total para o jardim nascente.',
+      [[7.28, 0.22], [12.68, 0.22], [12.68, 4.00], [7.28, 4.00]], 0.01, 1.65, wingXf2D);
+    addClickableRoom(piso0Group, 'p0', 'Alpendre', '28,00 m²',
+      'Terraço coberto à mesma cota da sala de estar com canteiro paisagístico à esquerda e pala em betão.',
+      rectPoly(9.30, 19.05, 18.58, 21.65), 0.02);
+    addClickableRoom(piso0Group, 'p0', 'Jacuzzi & Muro Circular', 'Exterior',
+      'Jacuzzi quadrado branco sobre plataforma de dois degraus atrás do muro com abertura circular de 2,5 m.',
+      rectPoly(25.40, 29.10, 13.45, 17.05), 0.36, 1.45);
+    addClickableRoom(piso0Group, 'p0', 'Rampa da Garagem', 'Exterior',
+      'Acesso automóvel em rampa a poente desde a Rua Principal até à garagem na cave.',
+      rectPoly(3.80, 9.05, 12.00, 23.20), -0.80, 1.50);
+
+    // Piso -1 (Cave) Clickable Spaces (EXACT plan areas + NEW ARRUMOS under Alpendre/Varanda!)
+    addClickableRoom(basementGroup, 'p-1', 'Garagem', '38,30 m²',
+      'Parque automóvel interior (2 lugares lado a lado) com portão seccionado, portas para circulação, área técnica e arrumos.',
+      rectPoly(11.60, 18.02, 12.60, 18.65), BASE_Y + 0.02, 1.95);
+    addClickableRoom(basementGroup, 'p-1', 'Arrumos (sob o Alpendre)', '26,50 m²',
+      'Espaço amplo de arrumos executado sob a varanda/alpendre do Piso 0, com porta direta pela garagem, estantes e armários.',
+      rectPoly(9.35, 18.95, 18.85, 21.55), BASE_Y + 0.02, 1.95);
+    addClickableRoom(basementGroup, 'p-1', 'Lavandaria / Tratamento da roupa', '16,35 m²',
+      'Parede norte livre, porta de correr, máq. lavar/secar + lava-louça a nascente e recolha "laundry chute" a sudoeste.',
+      rectPoly(15.05, 20.68, 9.60, 12.40), BASE_Y + 0.02, 1.95);
+    addClickableRoom(basementGroup, 'p-1', 'Área técnica', '10,00 m²',
+      'Equipamento térmico, termoacumulador e quadros técnicos com porta de acesso pela garagem.',
+      rectPoly(18.18, 20.68, 14.92, 18.65), BASE_Y + 0.02, 1.95);
+    addClickableRoom(basementGroup, 'p-1', 'Circulação (Cave)', '5,00 m²',
+      'Distribuição interior da cave com armário embutido, portas para garagem e lavandaria, e acesso à escada.',
+      rectPoly(18.18, 19.60, 12.60, 14.78), BASE_Y + 0.02, 1.95);
+    addClickableRoom(basementGroup, 'p-1', 'Escada para o Piso 0', '16 degraus',
+      'Escada reta em carvalho com corrimão contínuo de acesso ao piso principal.',
+      rectPoly(19.70, 20.85, 13.20, 17.15), BASE_Y + 0.05, 2.20);
+    addClickableRoom(basementGroup, 'p-1', 'Rampa & Pátio de Manobra', 'Exterior',
+      'Rampa de acesso automóvel a poente desde a Rua Principal até ao portão da garagem.',
+      rectPoly(3.80, 11.45, 10.10, 23.20), BASE_Y + 0.02, 1.80);
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const roomCard = document.getElementById('room-card');
+    const rcName = document.getElementById('rc-name');
+    const rcArea = document.getElementById('rc-area');
+    const rcDesc = document.getElementById('rc-desc');
+    const rcClose = document.getElementById('rc-close');
+    const roomPin = document.getElementById('room-pin');
+    const pinName = document.getElementById('pin-name');
+    const pinArea = document.getElementById('pin-area');
+
+    let selectedRoom = null;
+    let hoveredRoom = null;
+
+    function clearRoomSelection() {
+      if (selectedRoom) { selectedRoom.hlMesh.visible = false; selectedRoom = null; }
+      roomCard.classList.remove('visible');
+      roomPin.classList.remove('visible');
+    }
+
+    function selectRoom(data) {
+      if (selectedRoom && selectedRoom !== data) selectedRoom.hlMesh.visible = false;
+      selectedRoom = data;
+      selectedRoom.hlMesh.material = highlightMat;
+      selectedRoom.hlMesh.visible = true;
+      rcName.textContent = data.name;
+      rcArea.textContent = data.area;
+      rcDesc.textContent = data.desc;
+      pinName.textContent = data.name;
+      pinArea.textContent = data.area;
+      roomCard.classList.add('visible');
+      roomPin.classList.add('visible');
+    }
+
+    function updateRoomPinScreenPos() {
+      if (!selectedRoom || isRecording) { roomPin.classList.remove('visible'); return; }
+      const v = selectedRoom.pinPos.clone().project(camera);
+      if (v.z > 1) { roomPin.classList.remove('visible'); return; }
+      const rect = renderer.domElement.getBoundingClientRect();
+      const x = rect.left + (v.x * 0.5 + 0.5) * rect.width;
+      const y = rect.top + (-v.y * 0.5 + 0.5) * rect.height;
+      if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
+        roomPin.classList.remove('visible'); return;
+      }
+      roomPin.style.left = `${x}px`;
+      roomPin.style.top = `${y}px`;
+      roomPin.classList.add('visible');
+    }
+
+    rcClose.addEventListener('click', clearRoomSelection);
+
+    function pickRoomAt(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const activeKey = showingBasement ? 'p-1' : 'p0';
+      const candidates = roomHitMeshes.filter(m => m.userData.floorKey === activeKey);
+      const hits = raycaster.intersectObjects(candidates, false);
+      return hits.length ? hits[0].object.userData : null;
+    }
+
+    let downX = 0, downY = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (isRecording) return;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return; // Ignore orbit drags
+      const hit = pickRoomAt(e.clientX, e.clientY);
+      if (hit) selectRoom(hit);
+      else clearRoomSelection();
+    });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (isRecording) return;
+      const hit = pickRoomAt(e.clientX, e.clientY);
+      if (hoveredRoom && hoveredRoom !== selectedRoom && hoveredRoom !== hit) hoveredRoom.hlMesh.visible = false;
+      hoveredRoom = hit;
+      if (hit && hit !== selectedRoom) {
+        hit.hlMesh.material = hoverMat;
+        hit.hlMesh.visible = true;
+      }
+      renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
+    });
+
+    // =========================================================================
+    // 11. CONTROLS, FLOOR SELECTOR (PISO 0 / PISO -1) & AUTO-ROTATE (360° / 20s)
+    // =========================================================================
+    let showingBasement = false;
+    basementGroup.visible = false;
+
+    const btnPiso0 = document.getElementById('btn-piso0');
+    const btnPiso1 = document.getElementById('btn-piso1');
+    const btnRotate = document.getElementById('btn-rotate');
+    const btnStop = document.getElementById('btn-stop');
+    const floorTitleEl = document.getElementById('floor-title');
+    const floorLabelEl = document.getElementById('floor-label');
+
+    function setFloor(isBasement) {
+      showingBasement = isBasement;
+      clearRoomSelection();
+      piso0Group.visible = !showingBasement;
+      piso0SiteCoverGroup.visible = !showingBasement;
+      basementGroup.visible = showingBasement;
+
+      floorTitleEl.textContent = showingBasement
+        ? 'Maqueta 3D — Piso -1 (Cave)'
+        : 'Maqueta 3D — Piso 0 (Principal)';
+      floorLabelEl.textContent = showingBasement
+        ? 'Cave escavada na encosta com acesso suave a poente • Garagem com portão para 2 carros (38,30 m²), arrumos sob o alpendre (26,50 m²), lavandaria separada da escada por parede e com "laundry chute" (16,35 m²), área técnica (10,00 m²), circulação (5,00 m²) e escada reta de 16 degraus.'
+        : 'Moradia contemporânea em L com ala diagonal nordeste • Master suite (36,05 m²), sala/jantar/cozinha com porta para o corredor (51,00 m²), suíte noroeste (15,05 m² + I.S. 6,10 m²), quarto nordeste (14,85 m²), I.S. geral curva (8,40 m²), hall (9,35 m²), circulação (14,20 m²), alpendre (28,00 m²), muro circular de 2,5 m e jacuzzi.';
+
+      btnPiso0.classList.toggle('active', !showingBasement);
+      btnPiso1.classList.toggle('active', showingBasement);
+    }
+
+    const TURN_DURATION_SEC = 20.0;
+    const OMEGA = (Math.PI * 2) / TURN_DURATION_SEC;
+    let isAutoRotating = false;
+    const isRecording = false;
+    let orbitAzimuth = THREE.MathUtils.degToRad(-20), orbitRadius = DEFAULT_RADIUS;
+
+    function syncSphericalFromCamera() {
+      const offset = camera.position.clone().sub(orbitTarget);
+      orbitRadius = Math.max(10, offset.length());
+      orbitAzimuth = Math.atan2(offset.x, offset.z);
+    }
+
+    controls.addEventListener('start', () => {
+      if (isAutoRotating) { isAutoRotating = false; btnRotate.classList.remove('active'); }
+    });
+    btnPiso0.addEventListener('click', () => setFloor(false));
+    btnPiso1.addEventListener('click', () => setFloor(true));
+    btnRotate.addEventListener('click', () => {
+      syncSphericalFromCamera(); isAutoRotating = true; btnRotate.classList.add('active');
+    });
+    btnStop.addEventListener('click', () => {
+      isAutoRotating = false; btnRotate.classList.remove('active');
+    });
+
+    const hudHeaderEl = document.getElementById('hud-header');
+    const btnInfo = document.getElementById('btn-info');
+    if (btnInfo) {
+      btnInfo.addEventListener('click', () => {
+        const open = hudHeaderEl.classList.toggle('expanded');
+        btnInfo.textContent = open ? 'Descrição ▴' : 'Descrição ▾';
+        handleResize();
+      });
+    }
+
+    function handleResize() {
+      const sz = getViewportSize();
+      const aspect = sz.w / sz.h;
+      camera.aspect = aspect;
+      camera.fov = computeResponsiveFov(aspect);
+      camera.updateProjectionMatrix();
+      renderer.setSize(sz.w, sz.h);
+    }
+    window.addEventListener('resize', handleResize);
+
+    let prevTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+      if (isAutoRotating) {
+        orbitAzimuth += OMEGA * dt;
+        setOrbitCamera(orbitAzimuth, orbitRadius, ELEV_RAD);
+      } else {
+        controls.update();
+      }
+      updateRoomPinScreenPos();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
