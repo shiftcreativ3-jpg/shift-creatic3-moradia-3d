@@ -1,4 +1,4 @@
-# Shift Creatic3 — Maqueta 3D Interativa (Moradia Contemporânea)
+# Shift Creativ3 — Maqueta 3D Interativa (Moradia Contemporânea)
 
 Visualizador 3D arquitetónico interativo em ficheiro HTML único (`index.html`) construído com **Three.js** à escala real **1 unidade = 1 metro**, baseado nas plantas CAD do **Piso 0** e **Piso -1**.
 
