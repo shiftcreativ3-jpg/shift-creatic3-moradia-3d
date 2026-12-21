@@ -955,7 +955,26 @@
     // =========================================================================
     // Floors — Bathrooms use LIGHT OAK WOOD PLANKS in the dry zone + WHITE/MARBLE SHOWER TRAYS (matching the 3 reference renders!)
     addBox(piso0Group, px(5.95), px(10.85), -0.22, 0.0, pz(9.80), pz(14.40), MAT.oakFloor, false, true);
-    addBox(piso0Group, px(5.88), px(9.45), -0.30, -0.02, pz(13.85), pz(14.52), MAT.concreteSmooth, true, true);
+    // Master Suite small south cantilevered balcony (Varanda ~4.20 m²: x = 6.05..9.45, z = 14.38..15.65)
+    // Flush tiled terrace slab projecting cleanly over the west driveway court + frameless glass balustrade!
+    addBox(piso0Group, px(6.02), px(9.45), -0.24, -0.02, pz(14.38), pz(15.65), MAT.concreteSmooth, true, true);
+    addBox(piso0Group, px(6.05), px(9.42), -0.02, 0.0, pz(14.40), pz(15.62), MAT.terraceTile, false, true);
+    // Frameless glass balustrade + slim dark anthracite base shoe & top handrail along south & west edges
+    addBox(piso0Group, px(6.05), px(9.42), 0.0, 0.08, pz(15.56), pz(15.64), MAT.anthracite);
+    addBox(piso0Group, px(6.06), px(9.42), 0.08, 1.04, pz(15.585), pz(15.615), MAT.glass, false, false);
+    addBox(piso0Group, px(6.05), px(9.42), 1.04, 1.08, pz(15.57), pz(15.63), MAT.anthracite);
+    addBox(piso0Group, px(6.04), px(6.12), 0.0, 0.08, pz(14.40), pz(15.62), MAT.anthracite);
+    addBox(piso0Group, px(6.065), px(6.095), 0.08, 1.04, pz(14.40), pz(15.60), MAT.glass, false, false);
+    addBox(piso0Group, px(6.05), px(6.11), 1.04, 1.08, pz(14.40), pz(15.62), MAT.anthracite);
+    // Minimalist balcony lounge chair + small round table + potted olive/ornamental planter
+    addBox(piso0Group, px(6.35), px(7.10), 0.08, 0.38, pz(14.68), pz(15.32), MAT.creamFabric);
+    addBox(piso0Group, px(6.35), px(6.55), 0.38, 0.72, pz(14.68), pz(15.32), MAT.beigeFabric);
+    const bTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.42, 16), MAT.walnut);
+    bTbl.position.set(px(7.48), 0.21, pz(15.05)); bTbl.castShadow = true; piso0Group.add(bTbl);
+    addBox(piso0Group, px(8.55), px(9.22), 0.0, 0.36, pz(14.88), pz(15.42), MAT.anthracite);
+    addBox(piso0Group, px(8.62), px(9.15), 0.32, 0.40, pz(14.95), pz(15.35), MAT.soilTop, false, true);
+    const bPlant = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), MAT.foliageOlive);
+    bPlant.position.set(px(8.88), 0.58, pz(15.15)); bPlant.scale.set(1.1, 0.9, 1.0); bPlant.castShadow = true; piso0Group.add(bPlant);
     addBox(piso0Group, px(10.75), px(13.30), -0.22, 0.0, pz(8.85), pz(12.05), MAT.oakFloor, false, true);
     // Master Private Bath (6.05 m²): oak wood dry floor + white shower tray across north end!
     addBox(piso0Group, px(13.30), px(15.80), -0.22, 0.0, pz(9.95), pz(12.05), MAT.oakFloor, false, true);
@@ -986,11 +1005,11 @@
     ], -0.21, 0.015, MAT.calacatta, true, false));
 
     // --- EXTERIOR WALLS & WINDOWS OF PISO 0 ---
-    // Master bedroom west wall (with corner return), north wall & full south glazed sliding window
+    // Master bedroom west wall (with corner return), north wall & full south glazed sliding doors opening onto the small balcony!
     addWall(piso0Group, px(6.05), pz(9.20), px(6.05), pz(14.38), EXT_T, WALL_H, 0, MAT.concreteExt);
     addWall(piso0Group, px(6.05), pz(9.88), px(10.80), pz(9.88), EXT_T, WALL_H, 0, MAT.concreteExt);
     addWallOpening(piso0Group, px(6.05), pz(14.38), px(9.45), pz(14.38), EXT_T, WALL_H, 0, MAT.concreteExt, [
-      { start: 0.25, end: 3.15, sill: 0.08, head: 2.32, glazed: true, panels: 2 }
+      { start: 0.22, end: 3.18, sill: 0.0, head: 2.32, glazed: true, panels: 2 }
     ]);
     // Walk-in closet west wall (with glazed clerestory/window overlooking NW courtyard) & north wall
     addWallOpening(piso0Group, px(10.70), pz(8.92), px(10.70), pz(9.95), EXT_T, WALL_H, 0, MAT.concreteExt, [
@@ -1805,8 +1824,11 @@
 
     // Piso 0 Clickable Spaces (exact areas from PLANTA do Piso 0!)
     addClickableRoom(piso0Group, 'p0', 'Master Suite — Zona de dormir', '16,70 m²',
-      'Master Suite total: 36,05 m² • Cama de casal, roupeiro de 4 portas e envidraçado sul.',
+      'Master Suite total: 36,05 m² • Cama de casal, roupeiro de 4 portas e acesso direto à varanda privada a sul.',
       [[px(6.15),pz(10.0)],[px(10.75),pz(10.0)],[px(10.75),pz(13.15)],[px(9.45),pz(13.15)],[px(9.45),pz(14.30)],[px(6.15),pz(14.30)]], 0.01);
+    addClickableRoom(piso0Group, 'p0', 'Varanda (Master Suite)', '4,20 m²',
+      'Pequena varanda privativa da Master Suite em consola sobre o acesso poente, com guarda em vidro e ligação pelas portas de correr.',
+      rectPoly(6.05, 9.42, 14.40, 15.64), 0.02, 1.35);
     addClickableRoom(piso0Group, 'p0', 'Walk-in closet', '6,65 m²',
       'Closet da Master Suite com roupeiros bilaterais abertos, LEDs quentes e porta de correr.',
       rectPoly(10.88, 13.22, 9.05, 11.90), 0.01);
